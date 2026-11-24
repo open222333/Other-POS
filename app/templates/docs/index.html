@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>系統使用說明 — WMS 倉儲管理系統</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    :root { --sidebar-w: 270px; --accent: #3b82f6; }
+    body { background: #f8f9fa; color: #1e293b; }
+
+    /* ── 側欄 ── */
+    #sidebar {
+      position: fixed; top: 0; left: 0;
+      width: var(--sidebar-w); height: 100vh;
+      overflow-y: auto; background: #0f172a; color: #cbd5e1;
+      z-index: 100; padding: 0;
+    }
+    #sidebar .brand {
+      font-size: .95rem; font-weight: 700; color: #f1f5f9;
+      padding: 1.25rem 1.25rem .9rem; border-bottom: 1px solid #1e293b;
+      display: flex; align-items: center; gap: .5rem;
+    }
+    #sidebar .nav-section {
+      font-size: .65rem; font-weight: 700; letter-spacing: .1em;
+      color: #475569; padding: .9rem 1.25rem .2rem; text-transform: uppercase;
+    }
+    #sidebar .nav-link {
+      color: #94a3b8; font-size: .82rem;
+      padding: .3rem 1.25rem; display: block; text-decoration: none;
+    }
+    #sidebar .nav-link:hover { color: #f1f5f9; background: #1e293b; }
+    #sidebar .nav-link.active { color: #fff; background: var(--accent); border-radius: 0; }
+    #sidebar .nav-link .sub { font-size: .75rem; color: #64748b; margin-left: .25rem; }
+
+    /* ── 主區 ── */
+    #main {
+      margin-left: var(--sidebar-w); padding: 2rem 2.5rem 4rem;
+      max-width: 980px;
+    }
+
+    /* ── 標題 ── */
+    h2.section-title {
+      font-size: 1.3rem; font-weight: 700;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: .5rem; margin-top: 3rem; margin-bottom: 1.25rem;
+      scroll-margin-top: 1rem;
+    }
+    h3.sub-title {
+      font-size: 1rem; font-weight: 600; color: #334155;
+      margin-top: 1.5rem; margin-bottom: .6rem; scroll-margin-top: 1rem;
+    }
+
+    /* ── 步驟清單 ── */
+    .step-list { counter-reset: step; padding-left: 0; list-style: none; }
+    .step-list li {
+      counter-increment: step; padding: .35rem 0 .35rem 2.4rem; position: relative;
+      font-size: .9rem;
+    }
+    .step-list li::before {
+      content: counter(step);
+      position: absolute; left: 0; top: .35rem;
+      background: var(--accent); color: #fff;
+      width: 1.4rem; height: 1.4rem; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .7rem; font-weight: 700;
+    }
+
+    /* ── 提示框 ── */
+    .tip-box {
+      background: #eff6ff; border-left: 4px solid #3b82f6;
+      border-radius: 0 .5rem .5rem 0; padding: .65rem 1rem;
+      margin: .75rem 0; font-size: .875rem;
+    }
+    .warn-box {
+      background: #fffbeb; border-left: 4px solid #f59e0b;
+      border-radius: 0 .5rem .5rem 0; padding: .65rem 1rem;
+      margin: .75rem 0; font-size: .875rem;
+    }
+
+    /* ── URL 標籤 ── */
+    .url-pill {
+      display: inline-block; background: #1e293b; color: #7dd3fc;
+      font-family: monospace; font-size: .82rem;
+      padding: .15rem .55rem; border-radius: .3rem;
+    }
+
+    /* ── 表格 ── */
+    table.doc-table th { background: #f1f5f9; font-weight: 600; font-size: .82rem; }
+    table.doc-table td { font-size: .82rem; vertical-align: middle; }
+
+    /* ── Feature cards ── */
+    .fc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-bottom: 1rem; }
+    .fc {
+      border: 1px solid #e2e8f0; border-radius: .6rem;
+      padding: .85rem 1rem; background: #fff;
+    }
+    .fc .fc-title { font-weight: 600; font-size: .9rem; margin-bottom: .2rem; }
+    .fc .fc-desc  { font-size: .8rem; color: #64748b; }
+
+    /* ── 狀態流程圖 ── */
+    .flow-row { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin: .75rem 0; }
+    .flow-state {
+      background: #fff; border: 1px solid #cbd5e1;
+      border-radius: .4rem; padding: .3rem .8rem;
+      font-size: .82rem; font-weight: 600;
+    }
+    .flow-state.active { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+    .flow-state.done   { background: #dcfce7; border-color: #86efac; color: #166534; }
+    .flow-state.cancel { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+    .flow-arrow { color: #64748b; font-size: 1.1rem; }
+
+    code { background: #f1f5f9; padding: .1em .35em; border-radius: .25rem; font-size: .85em; }
+
+    @media (max-width: 768px) {
+      #sidebar { display: none; }
+      #main { margin-left: 0; padding: 1rem; }
+      .fc-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════ 側欄 ══════════════════════════ -->
+<nav id="sidebar">
+  <div class="brand"><i class="bi bi-box-seam"></i>WMS 使用說明</div>
+
+  <div class="nav-section">入門</div>
+  <a class="nav-link" href="#overview">系統概覽</a>
+  <a class="nav-link" href="#urls">系統網址</a>
+  <a class="nav-link" href="#login">登入 / 帳號</a>
+
+  <div class="nav-section">倉儲管理</div>
+  <a class="nav-link" href="#category">產品分類</a>
+  <a class="nav-link" href="#product">產品資料</a>
+  <a class="nav-link" href="#warehouse">倉庫管理</a>
+  <a class="nav-link" href="#inventory">庫存查詢</a>
+  <a class="nav-link" href="#inbound">入庫管理</a>
+  <a class="nav-link" href="#outbound">出庫管理</a>
+  <a class="nav-link" href="#movements">庫存移動紀錄</a>
+  <a class="nav-link" href="#quick-io">快速出入庫</a>
+
+  <div class="nav-section">前台</div>
+  <a class="nav-link" href="#menus">菜單管理</a>
+  <a class="nav-link" href="#pos">收銀台操作</a>
+  <a class="nav-link" href="#cust-order-page">顧客點單頁面</a>
+  <a class="nav-link" href="#qr-codes">QR 碼管理</a>
+  <a class="nav-link" href="#cust-order-mgmt">訂單管理</a>
+  <a class="nav-link" href="#kitchen">廚房顯示</a>
+
+  <div class="nav-section">財務</div>
+  <a class="nav-link" href="#pos-sales">銷售記錄</a>
+  <a class="nav-link" href="#pos-report">銷售報表</a>
+  <a class="nav-link" href="#invoices">電子發票</a>
+
+  <div class="nav-section">外送平台</div>
+  <a class="nav-link" href="#delivery">外送訂單</a>
+  <a class="nav-link" href="#delivery-settings">外送平台設定</a>
+  <a class="nav-link" href="#delivery-templates" style="padding-left:2rem">品項對應模板</a>
+
+  <div class="nav-section">系統</div>
+  <a class="nav-link" href="#settings">系統設定</a>
+  <a class="nav-link" href="#page-visibility">頁面顯示管理</a>
+  <a class="nav-link" href="#roles">角色與權限</a>
+  <a class="nav-link" href="#user-mgmt">使用者管理</a>
+  <a class="nav-link" href="#logs">操作紀錄</a>
+  <a class="nav-link" href="#env">環境設定（.env）</a>
+</nav>
+
+<!-- ══════════════════════════ 主內容 ══════════════════════════ -->
+<main id="main">
+
+  <h1 class="fw-bold mb-1">WMS 倉儲管理系統</h1>
+  <p class="text-muted mb-0">系統使用說明文件</p>
+
+  <!-- ────────────────── 系統概覽 ────────────────── -->
+  <h2 class="section-title" id="overview">
+    <i class="bi bi-grid-1x2 me-2 text-primary"></i>系統概覽
+  </h2>
+  <div class="fc-grid">
+    <div class="fc"><div class="fc-title"><i class="bi bi-box-seam me-1 text-primary"></i>倉儲管理</div>
+      <div class="fc-desc">產品資料、多倉庫、庫存查詢、盤點調整、進出庫單、匯入 / 匯出 JSON</div></div>
+    <div class="fc"><div class="fc-title"><i class="bi bi-lightning-charge me-1 text-warning"></i>快速出入庫</div>
+      <div class="fc-desc">批次入庫 / 出庫 / 消耗，免建正式單據</div></div>
+    <div class="fc"><div class="fc-title"><i class="bi bi-cash-register me-1 text-danger"></i>POS 收銀台</div>
+      <div class="fc-desc">點餐、結帳、折扣快捷、退款、日結報表</div></div>
+    <div class="fc"><div class="fc-title"><i class="bi bi-menu-button-wide me-1 text-info"></i>菜單管理</div>
+      <div class="fc-desc">菜單、分類、品項、客製化選項、產品庫存連動</div></div>
+    <div class="fc"><div class="fc-title"><i class="bi bi-qr-code-scan me-1 text-primary"></i>顧客點單</div>
+      <div class="fc-desc">顧客掃碼自助點餐、廚房顯示與訂單處理</div></div>
+    <div class="fc"><div class="fc-title"><i class="bi bi-scooter me-1 text-secondary"></i>外送平台</div>
+      <div class="fc-desc">外送訂單追蹤、品項對應模板、第三方平台同步</div></div>
+  </div>
+
+  <!-- ────────────────── 系統網址 ────────────────── -->
+  <h2 class="section-title" id="urls">
+    <i class="bi bi-link-45deg me-2 text-primary"></i>系統網址
+  </h2>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th style="width:160px">功能</th><th>網址</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td>後台管理</td><td><span class="url-pill">/admin/</span></td><td>系統主要管理介面（需登入）</td></tr>
+      <tr><td>收銀台 POS</td><td><span class="url-pill">/pos/</span></td><td>適合平板 / 行動裝置（需登入）</td></tr>
+      <tr><td>快速出入庫</td><td><span class="url-pill">/quick-io/</span></td><td>快速批次庫存異動（需登入）</td></tr>
+      <tr><td>顧客點單</td><td><span class="url-pill">/order/</span></td><td>顧客自助點餐頁面（<strong>無需登入</strong>，公開）</td></tr>
+      <tr><td>廚房顯示</td><td><span class="url-pill">/kitchen/</span></td><td>備餐人員訂單顯示介面（需 Token）</td></tr>
+      <tr><td>API 文件</td><td><span class="url-pill">/apidocs/</span></td><td>Swagger 互動式文件</td></tr>
+      <tr><td>使用說明</td><td><span class="url-pill">/docs/</span></td><td>本頁</td></tr>
+    </tbody>
+  </table>
+
+  <!-- ────────────────── 登入 ────────────────── -->
+  <h2 class="section-title" id="login">
+    <i class="bi bi-shield-lock me-2 text-primary"></i>登入 / 帳號
+  </h2>
+  <ol class="step-list">
+    <li>開啟後台網址 <span class="url-pill">/admin/</span>，輸入 Email 與密碼後點擊「登入」。</li>
+    <li>登入後 Token 存於瀏覽器 <code>localStorage</code>，有效期間內重新整理不需再次登入。</li>
+    <li>點擊側欄底部「登出」可清除 Token 並返回登入頁。</li>
+  </ol>
+  <div class="tip-box">
+    <i class="bi bi-info-circle me-1"></i>
+    <strong>自動登入：</strong>後台登入後，直接開啟 <span class="url-pill">/pos/</span>、<span class="url-pill">/quick-io/</span>、<span class="url-pill">/kitchen/</span> 會自動沿用同一憑證，無需重新輸入帳密。
+  </div>
+  <div class="tip-box">
+    <i class="bi bi-key me-1"></i>
+    <strong>預設帳號：</strong>首次啟動系統時自動建立帳號 <code>admin</code> / 密碼 <code>admin</code>，請登入後立即修改。
+  </div>
+
+  <!-- ────────────────── 產品分類 ────────────────── -->
+  <h2 class="section-title" id="category">
+    <i class="bi bi-tags me-2 text-primary"></i>產品分類
+  </h2>
+  <p>後台側欄 → <strong>產品資料</strong> 頁面內可管理產品分類。用於將產品歸類，可在產品查詢時篩選。</p>
+  <ol class="step-list">
+    <li>點擊「＋ 新增分類」，輸入分類名稱。</li>
+    <li>可修改名稱或刪除（刪除前需確認無產品使用此分類）。</li>
+    <li>分類也會一同匯出 / 匯入於產品 JSON 檔案中。</li>
+  </ol>
+
+  <!-- ────────────────── 產品資料 ────────────────── -->
+  <h2 class="section-title" id="product">
+    <i class="bi bi-box-seam me-2 text-primary"></i>產品資料
+  </h2>
+  <p>後台側欄 → <strong>產品資料</strong>。</p>
+
+  <h3 class="sub-title">新增 / 編輯產品</h3>
+  <ol class="step-list">
+    <li>點擊「＋ 新增產品」，填入各欄位後儲存。</li>
+    <li>點擊列表中的「編輯」可修改現有產品。</li>
+  </ol>
+  <table class="table doc-table table-bordered mt-2">
+    <thead><tr><th>欄位</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td>SKU</td><td>唯一識別碼，同款商品不同規格各有獨立 SKU，可點擊「自動產生」</td></tr>
+      <tr><td>條碼</td><td>商品條碼，可用條碼機掃描輸入，也可點擊「自動產生」</td></tr>
+      <tr><td>名稱 / 分類 / 單位</td><td>基本資料</td></tr>
+      <tr><td>成本價 / 售價</td><td>用於庫存金額計算與報表</td></tr>
+      <tr><td>最低庫存</td><td>低於此值時儀表板顯示「低庫存」警示；填 0 = 不限制</td></tr>
+      <tr><td>最高庫存</td><td>高於此值時顯示「超量」警示；填 0 = 不限制</td></tr>
+      <tr><td>狀態</td><td>停用後不顯示於 POS 菜單品項選擇</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-title">匯出產品（JSON）</h3>
+  <ol class="step-list">
+    <li>點擊「⬇ 匯出」，下載包含所有分類與產品的 JSON 檔。</li>
+    <li>檔名格式：<code>product_YYYYMMDD_HHMMSS.json</code>。</li>
+  </ol>
+
+  <h3 class="sub-title">匯入產品（JSON）</h3>
+  <ol class="step-list">
+    <li>點擊「⬆ 匯入」，選擇 JSON 檔案（格式需與匯出相同）。</li>
+    <li>系統比對 SKU：<strong>已存在的產品更新資料、不存在的新增</strong>；分類已存在則略過。</li>
+    <li>匯入完成後庫存警示自動重整。</li>
+  </ol>
+  <div class="tip-box">
+    <i class="bi bi-lightbulb me-1"></i>
+    建議先匯出現有資料作為範本，再依格式批次編輯後匯入。
+  </div>
+
+  <!-- ────────────────── 倉庫管理 ────────────────── -->
+  <h2 class="section-title" id="warehouse">
+    <i class="bi bi-building me-2 text-primary"></i>倉庫管理
+  </h2>
+  <p>後台側欄 → <strong>倉庫管理</strong>。支援多倉庫，同一產品可在不同倉庫各自存放庫存。</p>
+  <ol class="step-list">
+    <li>點擊「＋ 新增倉庫」，輸入名稱與說明後儲存。</li>
+    <li>點擊倉庫列表中的倉庫名稱，展開該倉庫的「儲位管理」。</li>
+    <li>可在倉庫下新增儲位（Location），用於更細緻的庫存分區。</li>
+  </ol>
+
+  <!-- ────────────────── 庫存查詢 ────────────────── -->
+  <h2 class="section-title" id="inventory">
+    <i class="bi bi-archive me-2 text-primary"></i>庫存查詢
+  </h2>
+  <p>後台側欄 → <strong>庫存查詢</strong>。可依倉庫或產品篩選，顯示即時庫存量。</p>
+
+  <h3 class="sub-title">盤點調整</h3>
+  <ol class="step-list">
+    <li>點擊「盤點調整」按鈕。</li>
+    <li>選擇產品與倉庫，輸入<strong>實際盤點數量</strong>（非異動量）。</li>
+    <li>系統自動計算差異並建立「盤點調整」移動紀錄。</li>
+  </ol>
+
+  <!-- ────────────────── 入庫管理 ────────────────── -->
+  <h2 class="section-title" id="inbound">
+    <i class="bi bi-box-arrow-in-down me-2 text-primary"></i>入庫管理
+  </h2>
+  <p>後台側欄 → <strong>入庫管理</strong>。建立正式採購 / 進貨單，完整追蹤進貨流程。</p>
+  <ol class="step-list">
+    <li>點擊「＋ 新增入庫單」，選擇目標倉庫，填入備註。</li>
+    <li>點擊「＋ 新增品項」，選擇產品（可用條碼掃描或搜尋），輸入數量與單價。</li>
+    <li>確認無誤後點擊「確認入庫」，庫存立即增加。</li>
+  </ol>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>狀態</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge bg-secondary">草稿</span></td><td>可繼續編輯品項，尚未異動庫存</td></tr>
+      <tr><td><span class="badge bg-success">已入庫</span></td><td>庫存已增加，不可再修改</td></tr>
+      <tr><td><span class="badge bg-danger">已取消</span></td><td>作廢，不影響庫存</td></tr>
+    </tbody>
+  </table>
+
+  <!-- ────────────────── 出庫管理 ────────────────── -->
+  <h2 class="section-title" id="outbound">
+    <i class="bi bi-box-arrow-up me-2 text-primary"></i>出庫管理
+  </h2>
+  <p>後台側欄 → <strong>出庫管理</strong>。建立正式銷售 / 出貨單，流程與入庫單相同。</p>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>狀態</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge bg-secondary">草稿</span></td><td>可繼續編輯品項，尚未異動庫存</td></tr>
+      <tr><td><span class="badge bg-success">已出庫</span></td><td>庫存已減少，不可再修改</td></tr>
+      <tr><td><span class="badge bg-danger">已取消</span></td><td>作廢，不影響庫存</td></tr>
+    </tbody>
+  </table>
+
+  <!-- ────────────────── 庫存移動紀錄 ────────────────── -->
+  <h2 class="section-title" id="movements">
+    <i class="bi bi-arrow-left-right me-2 text-primary"></i>庫存移動紀錄
+  </h2>
+  <p>後台側欄 → <strong>庫存移動</strong>。顯示所有產品相關的庫存異動歷史。</p>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>移動類型</th><th>觸發來源</th></tr></thead>
+    <tbody>
+      <tr><td>入庫</td><td>確認入庫單、快速入庫</td></tr>
+      <tr><td>出庫</td><td>確認出庫單、快速出庫</td></tr>
+      <tr><td>消耗</td><td>快速消耗</td></tr>
+      <tr><td>盤點調整</td><td>庫存查詢 → 盤點調整</td></tr>
+    </tbody>
+  </table>
+  <div class="tip-box">
+    <i class="bi bi-info-circle me-1"></i>
+    POS 銷售、顧客點單觸發的庫存異動僅系統內部記錄，不顯示於此清單（避免與正式出庫單混淆）。
+  </div>
+
+  <!-- ────────────────── 快速出入庫 ────────────────── -->
+  <h2 class="section-title" id="quick-io">
+    <i class="bi bi-lightning-charge me-2 text-primary"></i>快速出入庫
+  </h2>
+  <p>網址：<span class="url-pill">/quick-io/</span>，或後台側欄 → <strong>快速出入庫</strong>（開新分頁）。</p>
+  <ol class="step-list">
+    <li>選擇倉庫與操作類型（入庫 / 出庫 / 消耗）。</li>
+    <li>點擊「＋ 加入品項」，搜尋產品並輸入數量，可加入多筆。</li>
+    <li>點擊「確認送出」完成批次異動，系統自動建立移動紀錄。</li>
+  </ol>
+  <div class="tip-box">
+    <i class="bi bi-lightbulb me-1"></i>
+    適合日常快速補貨 / 領料，不需建立正式入出庫單的情境。
+  </div>
+
+  <!-- ────────────────── 菜單管理 ────────────────── -->
+  <h2 class="section-title" id="menus">
+    <i class="bi bi-menu-button-wide me-2 text-primary"></i>菜單管理
+  </h2>
+  <p>後台側欄 → <strong>菜單管理</strong>。管理 POS 收銀台與顧客點單頁面顯示的菜單、品項與客製化選項。</p>
+
+  <h3 class="sub-title">建立菜單</h3>
+  <ol class="step-list">
+    <li>點擊「＋ 新增菜單」，輸入菜單名稱後儲存。</li>
+    <li>點擊菜單名稱進入菜單詳細設定，包含「菜單分類」、「品項」、「選項群組」三個區塊。</li>
+  </ol>
+
+  <h3 class="sub-title">菜單分類</h3>
+  <p>在菜單內建立分類（如：飲料、主食、甜點），POS 點餐介面依分類顯示品項。</p>
+
+  <h3 class="sub-title">菜單品項</h3>
+  <ol class="step-list">
+    <li>點擊「＋ 新增品項」，填入品項名稱、所屬分類、售價。</li>
+    <li>可上傳品項圖片（顯示於顧客點單頁面）。</li>
+    <li>勾選「連動庫存」後選擇對應產品，POS 或顧客出單時自動扣減產品庫存。</li>
+    <li>可為品項套用「選項群組」（如：冰塊、甜度）。</li>
+  </ol>
+
+  <h3 class="sub-title">選項群組（客製化）</h3>
+  <ol class="step-list">
+    <li>在菜單下建立選項群組（如：「甜度」），設定各選項（如：全糖、少糖、無糖）。</li>
+    <li>每個選項可附加額外費用。</li>
+    <li>品項套用選項群組後，POS 點餐或顧客點單時自動彈出客製化選項供顧客選擇。</li>
+  </ol>
+
+  <h3 class="sub-title">預設菜單（進入頁面自動展開）</h3>
+  <p>每次進入菜單管理頁面，可設定自動展開哪一張菜單，免去手動點選的步驟。</p>
+  <ol class="step-list">
+    <li>菜單列表每行最右側有一個 <strong>☆ 星號按鈕</strong>。</li>
+    <li>點擊後變為 <strong>★ 金色</strong>，菜單名稱旁出現「預設」橙色標籤，表示已設為預設。</li>
+    <li>再次點擊可取消預設。</li>
+    <li>設定儲存於瀏覽器（localStorage），僅影響當前瀏覽器，不影響其他使用者。</li>
+  </ol>
+  <div class="tip-box">
+    <i class="bi bi-lightbulb me-1"></i>
+    若預設菜單已被刪除，頁面會自動清空選擇，不會顯示錯誤。
+  </div>
+
+  <h3 class="sub-title">品項批次客製化</h3>
+  <ol class="step-list">
+    <li>勾選品項列表左側的核取方塊（可全選）。</li>
+    <li>點擊「批次客製化」按鈕，開啟批次設定視窗。</li>
+    <li>點擊每個選項組的狀態標籤循環切換：
+      <strong>不改</strong>（保持各品項現有設定）→ <strong>套用</strong>（加入全部選中品項）→ <strong>移除</strong>（從全部選中品項移除）。
+    </li>
+    <li>點擊「儲存變更」，系統平行更新所有選中品項。</li>
+  </ol>
+
+  <h3 class="sub-title">菜單匯入 / 匯出</h3>
+  <ul>
+    <li><strong>匯出所有菜單</strong>：點擊「匯出全部」，下載包含所有菜單的 JSON。</li>
+    <li><strong>匯入</strong>：點擊「匯入」，選擇 JSON 檔案覆蓋現有菜單資料。</li>
+    <li><strong>單一菜單匯出</strong>：進入菜單後點擊「匯出此菜單」。</li>
+  </ul>
+
+  <!-- ────────────────── POS 收銀台 ────────────────── -->
+  <h2 class="section-title" id="pos">
+    <i class="bi bi-cash-register me-2 text-primary"></i>收銀台操作
+  </h2>
+  <p>網址：<span class="url-pill">/pos/</span>，適合平板或行動裝置。後台登入後自動沿用登入憑證。</p>
+
+  <h3 class="sub-title">點餐結帳流程</h3>
+  <ol class="step-list">
+    <li>左側選擇菜單分類，點擊品項加入購物車（右側）。</li>
+    <li>點擊購物車中的品項可調整數量或刪除。</li>
+    <li>點擊「結帳」按鈕，開啟結帳視窗。</li>
+    <li>選擇付款方式；現金付款可輸入收取金額，系統自動計算找零。</li>
+    <li>可點擊折扣快捷按鈕（後台設定）或手動輸入折扣。</li>
+    <li>點擊「確認付款」完成訂單，連動庫存品項自動扣庫。</li>
+  </ol>
+
+  <h3 class="sub-title">折扣說明</h3>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>折扣類型</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td>折扣%</td><td>例如 90 = 九折（小計 × 0.9）；填 0 = 免費贈送（全額折抵）</td></tr>
+      <tr><td>固定折抵</td><td>輸入折抵金額，例如 50 = 折抵 $50</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-title">收現計算機鍵盤</h3>
+  <p>現金付款時，結帳視窗提供計算機格式的收現輸入介面：</p>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>按鈕 / 區塊</th><th>功能</th></tr></thead>
+    <tbody>
+      <tr><td>符合金額</td><td>一鍵填入應付合計，快速結清整數金額</td></tr>
+      <tr><td>+/− 切換</td><td>面額按鈕模式：+ 為累加，− 為扣減（誤加可切換 − 後點擊面額扣回）</td></tr>
+      <tr><td>1000 / 500 / 100 / 50</td><td>快速累加或扣減常見面額到收現金額（依目前 +/− 模式）</td></tr>
+      <tr><td>0–9 / 00</td><td>手動逐位輸入收現金額</td></tr>
+      <tr><td>⌫</td><td>刪除最後一位數字</td></tr>
+      <tr><td>C</td><td>清除收現金額歸零</td></tr>
+    </tbody>
+  </table>
+  <p>找零金額即時顯示於鍵盤下方（紅字＝金額不足，綠字＝可找零）。確認結帳時若金額不足系統會提示。</p>
+
+  <h3 class="sub-title">退款</h3>
+  <ol class="step-list">
+    <li>後台側欄 → <strong>銷售記錄</strong>，找到該筆訂單。</li>
+    <li>點擊「退款」，確認後庫存回補、訂單標記為已退款。</li>
+  </ol>
+  <div class="warn-box">
+    <i class="bi bi-exclamation-triangle me-1"></i>
+    退款後庫存自動回補，請確認實際商品已收回再操作。
+  </div>
+
+  <!-- ────────────────── 銷售記錄 ────────────────── -->
+  <h2 class="section-title" id="pos-sales">
+    <i class="bi bi-receipt me-2 text-primary"></i>銷售記錄
+  </h2>
+  <p>後台側欄 → <strong>財務 → 銷售記錄</strong>。查詢所有銷售紀錄，可依日期、狀態、來源篩選。</p>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>來源</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td><code>pos</code></td><td>收銀台直接結帳建立</td></tr>
+      <tr><td><code>cust_order</code></td><td>顧客點單訂單完成時自動建立</td></tr>
+    </tbody>
+  </table>
+  <table class="table doc-table table-bordered mt-2">
+    <thead><tr><th>狀態</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge bg-success">已付款</span></td><td>正常完成的訂單</td></tr>
+      <tr><td><span class="badge bg-warning text-dark">已退款</span></td><td>已執行退款，庫存已回補</td></tr>
+    </tbody>
+  </table>
+
+  <!-- ────────────────── 銷售報表 ────────────────── -->
+  <h2 class="section-title" id="pos-report">
+    <i class="bi bi-bar-chart-line me-2 text-primary"></i>銷售報表
+  </h2>
+  <p>後台側欄 → <strong>財務 → 銷售報表</strong>。支援日 / 週 / 月 / 年四種統計粒度。</p>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>模式</th><th>顯示內容</th></tr></thead>
+    <tbody>
+      <tr><td>日</td><td>當日摘要 + 個別訂單列表 + 付款方式分析</td></tr>
+      <tr><td>週</td><td>本週摘要 + 每日銷售明細</td></tr>
+      <tr><td>月</td><td>本月摘要 + 每日銷售明細</td></tr>
+      <tr><td>年</td><td>全年摘要 + 每月銷售明細</td></tr>
+    </tbody>
+  </table>
+
+  <!-- ────────────────── 電子發票 ────────────────── -->
+  <h2 class="section-title" id="invoices">
+    <i class="bi bi-receipt-cutoff me-2 text-primary"></i>電子發票
+  </h2>
+  <p>後台側欄 → <strong>財務 → 電子發票</strong>。管理已開立的電子發票紀錄。</p>
+  <div class="tip-box">
+    <i class="bi bi-info-circle me-1"></i>
+    電子發票功能需先至<strong>發票設定</strong>完成串接設定（ECPay 等發票服務商）。
+  </div>
+
+  <!-- ════════════════ 顧客點單 ════════════════ -->
+
+  <!-- ────────────────── 顧客點單頁面 ────────────────── -->
+  <h2 class="section-title" id="cust-order-page">
+    <i class="bi bi-qr-code-scan me-2 text-primary"></i>顧客點單頁面
+  </h2>
+  <p>
+    網址：<span class="url-pill">/order/</span>。顧客無需登入即可直接瀏覽菜單並自助點餐，
+    適合放置 QR Code 於桌面讓顧客掃碼使用。
+  </p>
+
+  <h3 class="sub-title">顧客操作流程</h3>
+  <ol class="step-list">
+    <li>顧客掃描 QR Code（或輸入網址），進入點單頁面。</li>
+    <li>畫面自動載入目前啟用的菜單，依分類顯示品項與圖片。</li>
+    <li>點擊品項，彈出客製化選項（甜度、冰塊等），確認後加入購物車。</li>
+    <li>購物車可調整數量、刪除品項，右下角顯示合計金額。</li>
+    <li>填入桌號（或外帶編號），點擊「送出訂單」。</li>
+    <li>送出後顯示訂單編號，顧客可憑此號碼取餐。</li>
+  </ol>
+  <div class="tip-box">
+    <i class="bi bi-info-circle me-1"></i>
+    顧客點單頁面使用的菜單由<strong>系統設定 → 顧客點單菜單</strong>決定；若未設定則自動使用第一個啟用中的菜單。
+  </div>
+
+  <!-- ────────────────── 訂單管理 ────────────────── -->
+  <h2 class="section-title" id="cust-order-mgmt">
+    <i class="bi bi-receipt me-2 text-primary"></i>訂單管理
+  </h2>
+  <p>後台側欄 → <strong>訂單管理</strong>（需在頁面顯示管理中啟用）。查看與管理顧客點單訂單。</p>
+
+  <h3 class="sub-title">訂單狀態流程</h3>
+  <div class="flow-row">
+    <span class="flow-state">待處理<br><small class="text-muted">pending</small></span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-state active">處理中<br><small>processing</small></span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-state done">已完成<br><small>completed</small></span>
+  </div>
+  <div class="flow-row mt-0">
+    <small class="text-muted">任何階段皆可</small>
+    <span class="flow-arrow">→</span>
+    <span class="flow-state cancel">已取消<br><small>cancelled</small></span>
+  </div>
+
+  <table class="table doc-table table-bordered mt-3">
+    <thead><tr><th>狀態</th><th>說明</th><th>操作者</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="badge bg-warning text-dark">待處理</span></td>
+        <td>顧客送出後進入隊列，等待廚房處理</td>
+        <td>系統自動</td>
+      </tr>
+      <tr>
+        <td><span class="badge bg-primary">處理中</span></td>
+        <td>員工點擊「開始處理」，廚房開始備餐</td>
+        <td>員工</td>
+      </tr>
+      <tr>
+        <td><span class="badge bg-success">已完成</span></td>
+        <td>員工點擊「完成」，顧客已取餐</td>
+        <td>員工</td>
+      </tr>
+      <tr>
+        <td><span class="badge bg-danger">已取消</span></td>
+        <td>任何階段均可取消</td>
+        <td>員工</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-title">操作紀錄</h3>
+  <p>每次狀態變更自動記錄操作者與時間，顯示於訂單列表的「操作紀錄」欄，方便追蹤各階段責任歸屬。</p>
+
+  <h3 class="sub-title">完成訂單自動建立銷售記錄</h3>
+  <p>訂單狀態更新為「已完成」時，系統自動在<strong>銷售記錄</strong>中新增一筆對應記錄（來源標記為 <code>cust_order</code>），無需手動輸入，確保財務數據完整。</p>
+
+  <h3 class="sub-title">篩選與統計</h3>
+  <ul>
+    <li>可依狀態（全部 / 待處理 / 處理中 / 已完成 / 已取消）篩選。</li>
+    <li>可依日期篩選，統計列顯示當日各狀態筆數與總金額。</li>
+  </ul>
+
+  <!-- ────────────────── QR 碼管理 ────────────────── -->
+  <h2 class="section-title" id="qr-codes">
+    <i class="bi bi-qr-code-scan me-2 text-primary"></i>QR 碼管理
+  </h2>
+  <p>
+    後台側欄 → <strong>QR 碼管理</strong>。為各桌號產生含時效 Token 的 QR Code，顧客掃描後進入已自動識別桌號的點單頁面。
+    Token 有時效性，到期後系統自動刷新，確保舊 QR 碼無法繼續使用。
+  </p>
+
+  <h3 class="sub-title">Token 時效設定</h3>
+  <ol class="step-list">
+    <li>在「Token 設定」卡片輸入有效時數（預設 24 小時，最小 1 小時）後儲存。</li>
+    <li>點擊「立即刷新所有 Token」強制更新全部桌號的 Token，舊 QR Code 即刻失效。</li>
+    <li>頁面顯示上次刷新時間與預計下次自動刷新時間，方便排程重新列印桌卡。</li>
+  </ol>
+  <div class="warn-box">
+    <i class="bi bi-exclamation-triangle me-1"></i>
+    刷新後所有舊 QR Code 立即失效，需重新列印或下載新 QR Code 貼於桌面。
+  </div>
+
+  <h3 class="sub-title">管理桌號</h3>
+  <ol class="step-list">
+    <li>輸入桌號後點擊「＋ 新增」，系統自動產生唯一隨機 Token。</li>
+    <li>每個桌號可啟用 / 停用（停用後對應 QR Code 無法點餐，顯示錯誤）。</li>
+    <li>點擊「複製連結」取得含 Token 的完整 URL，或「下載 QR」取得圖片。</li>
+    <li>不再使用的桌號點擊「刪除」移除。</li>
+  </ol>
+
+  <h3 class="sub-title">Token 機制說明</h3>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>機制</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td>Token URL 格式</td><td><span class="url-pill">/order/?t=TOKEN</span>，TOKEN 為隨機安全字串（24 字元）</td></tr>
+      <tr><td>自動刷新（懶觸發）</td><td>顧客載入菜單時，若距上次刷新超過設定時效，系統自動更新全部 Token</td></tr>
+      <tr><td>手動刷新</td><td>管理員可在 QR 碼管理頁點擊按鈕立即刷新並可同時修改時效</td></tr>
+      <tr><td>停用桌號</td><td>停用後對應 Token 驗證失敗，顧客看到「此桌位目前停用」提示</td></tr>
+      <tr><td>過期提示</td><td>Token 到期後顯示「QR 碼已過期，請洽服務人員重新掃描」</td></tr>
+      <tr><td>向下相容</td><td>若尚未設定任何桌號 Token，舊式 <span class="url-pill">/order/?table=桌號</span> 仍可使用</td></tr>
+    </tbody>
+  </table>
+
+  <!-- ────────────────── 廚房顯示 ────────────────── -->
+  <h2 class="section-title" id="kitchen">
+    <i class="bi bi-display me-2 text-primary"></i>廚房顯示
+  </h2>
+  <p>
+    網址：<span class="url-pill">/kitchen/</span>。深色主題的備餐顯示介面，
+    適合放置於廚房顯示器。後台登入後直接開啟即可使用，
+    或輸入 <code>kitchen_token</code>（帳密登入）。
+  </p>
+
+  <h3 class="sub-title">介面說明</h3>
+  <ul>
+    <li>顯示所有「待處理」與「處理中」的訂單卡片，依下單時間由早到晚排列（FIFO）。</li>
+    <li>每張卡片顯示：訂單編號、桌號、品項（依名稱字母排序）、等待時間、建立時間。</li>
+    <li>等待時間格式：<code>X天X時X分X秒</code>，超過 <strong>10 分鐘</strong>顯示紅色警示。</li>
+    <li>畫面頂部顯示即時時鐘，以及各狀態訂單數量統計。</li>
+    <li>透過 <strong>SSE（Server-Sent Events）</strong>即時推送，每秒自動更新，無需手動重整。</li>
+  </ul>
+
+  <h3 class="sub-title">員工操作</h3>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>目前狀態</th><th>可執行操作</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="badge bg-warning text-dark">待處理</span></td>
+        <td>開始處理 / 取消</td>
+        <td>點「開始處理」→ 變更為「處理中」</td>
+      </tr>
+      <tr>
+        <td><span class="badge bg-primary">處理中</span></td>
+        <td>完成 / 取消</td>
+        <td>點「完成」→ 訂單從畫面移除（已完成）</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- ════════════════ 外送平台 ════════════════ -->
+
+  <!-- ────────────────── 外送訂單 ────────────────── -->
+  <h2 class="section-title" id="delivery">
+    <i class="bi bi-scooter me-2 text-primary"></i>外送訂單
+  </h2>
+  <p>後台側欄 → <strong>外送訂單</strong>。管理來自外送平台的訂單。</p>
+  <ol class="step-list">
+    <li>訂單由外送平台透過 Webhook 自動推送，或點擊「同步」手動拉取。</li>
+    <li>點擊訂單查看品項明細。</li>
+    <li>更新訂單狀態（備餐中 → 配送中 → 已送達 / 已取消）。</li>
+  </ol>
+
+  <!-- ────────────────── 外送平台設定 ────────────────── -->
+  <h2 class="section-title" id="delivery-settings">
+    <i class="bi bi-gear me-2 text-primary"></i>外送平台設定
+  </h2>
+  <p>後台側欄 → <strong>外送平台設定</strong>。頁面分為兩個 Tab：<strong>店家設定</strong> 與 <strong>品項對應模板</strong>。</p>
+
+  <h3 class="sub-title">Tab 1：店家設定</h3>
+  <p>設定各分店對外送平台的連線參數。</p>
+  <ol class="step-list">
+    <li>選擇分店，展開各平台（UberEats / Foodpanda）的設定面板。</li>
+    <li>填入預設倉庫、勾選「啟用」與「自動確認」，並選擇品項對應模板。</li>
+    <li>複製「Webhook 接收網址」填入外送平台後台，即可接收即時訂單推送。</li>
+  </ol>
+
+  <!-- ────────────────── 品項對應模板 ────────────────── -->
+  <h2 class="section-title" id="delivery-templates">
+    <i class="bi bi-list-check me-2 text-primary"></i>品項對應模板
+  </h2>
+  <p>外送平台設定 → Tab <strong>品項對應模板</strong>。建立可重複使用的「平台品項 → 系統產品」對應規則，再由各店家的平台設定選擇套用。</p>
+
+  <h3 class="sub-title">為什麼需要模板？</h3>
+  <p>外送平台使用自己的品項 ID 或代碼傳入訂單，系統需要將其對應到 WMS 內的產品才能正確扣庫或計算。模板讓多個分店或平台可以共用同一份對應，不需要每間店重複設定。</p>
+
+  <h3 class="sub-title">建立模板</h3>
+  <ol class="step-list">
+    <li>點擊「＋ 新增模板」，輸入模板名稱、選擇平台。</li>
+    <li>在品項對應列表中逐筆填入：外送平台品項名稱 / 代碼、對應的系統產品。</li>
+    <li>儲存後，前往「店家設定」Tab，在各分店平台設定中選擇此模板。</li>
+  </ol>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>欄位</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td>外送平台品項名稱</td><td>外送平台傳入訂單時使用的品項代碼或名稱</td></tr>
+      <tr><td>對應系統產品</td><td>WMS 內的產品；用於扣庫或報表歸類</td></tr>
+    </tbody>
+  </table>
+  <div class="tip-box">
+    <i class="bi bi-lightbulb me-1"></i>
+    同一份模板可被多個分店的同一平台設定共用，修改模板後，所有套用此模板的店家即時生效。
+  </div>
+
+  <!-- ────────────────── 系統設定 ────────────────── -->
+  <h2 class="section-title" id="settings">
+    <i class="bi bi-sliders me-2 text-primary"></i>系統設定
+  </h2>
+  <p>後台側欄 → <strong>系統設定</strong>（需 <code>admin</code> 角色）。</p>
+
+  <h3 class="sub-title">設定項目一覽</h3>
+  <table class="table doc-table table-bordered">
+    <thead class="table-light">
+      <tr><th style="width:9rem">設定項目</th><th style="width:11rem">影響功能</th><th>說明</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>預設倉庫</strong></td>
+        <td>
+          <span class="badge bg-primary me-1">POS 收銀台</span>
+          <span class="badge bg-warning text-dark">快速出入庫</span>
+        </td>
+        <td>開啟頁面後自動選取此倉庫，仍可手動切換。若帳號有所屬店家，建議選該店家的倉庫。</td>
+      </tr>
+      <tr>
+        <td><strong>POS 預設菜單</strong></td>
+        <td><span class="badge bg-primary">POS 收銀台</span></td>
+        <td>開啟 POS 後自動切換至指定菜單，方便快速點餐；仍可手動切換至其他菜單或全商品模式。</td>
+      </tr>
+      <tr>
+        <td><strong>POS 預設店家</strong></td>
+        <td><span class="badge bg-primary">POS 收銀台</span></td>
+        <td>銷售記錄自動歸屬指定店家；若帳號已設定所屬店家，則以帳號設定為優先。</td>
+      </tr>
+      <tr>
+        <td><strong>付款方式</strong></td>
+        <td><span class="badge bg-primary">POS 收銀台</span></td>
+        <td>設定結帳時顯示的付款選項；可自訂名稱與排序。勾選「現金找零」才會在 POS 顯示找零計算欄位。</td>
+      </tr>
+      <tr>
+        <td><strong>POS 折扣快捷</strong></td>
+        <td><span class="badge bg-primary">POS 收銀台</span></td>
+        <td>設定收銀台一鍵折扣按鈕，支援折扣%（如 90 = 九折）與固定折抵金額（如 50 = 折抵 $50）。</td>
+      </tr>
+      <tr>
+        <td><strong>使用者模板</strong></td>
+        <td><span class="badge bg-secondary">使用者管理</span></td>
+        <td>在「使用者管理 → 使用者模板」Tab 設定，決定帳號角色與側欄各頁面是否顯示。詳見 <a href="#page-visibility">頁面顯示管理</a>。</td>
+      </tr>
+      <tr>
+        <td><strong>店家管理</strong></td>
+        <td><span class="badge bg-secondary">使用者管理</span></td>
+        <td>在「使用者管理 → 店家管理」Tab 設定店家基本資料與帳號歸屬；各店家可獨立設定菜單、倉庫與外送平台。</td>
+      </tr>
+      <tr>
+        <td><strong>操作紀錄保留</strong></td>
+        <td><span class="badge bg-secondary">系統</span></td>
+        <td>設定操作紀錄自動清除週期（天數）；超過期限的紀錄在下次查詢時懶觸發清除，也可手動立即清除。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-title">倉庫設定</h3>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>項目</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td>預設倉庫</td><td>開啟 POS 或快速出入庫時自動選取，仍可手動切換</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-title">POS 折扣快捷</h3>
+  <p>設定結帳時可一鍵套用的折扣按鈕，顯示於 POS 結帳視窗。</p>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>欄位</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td>顯示名稱</td><td>按鈕上顯示的文字，例如「九折」、「員工優惠」</td></tr>
+      <tr><td>類型</td><td>折扣%（乘法） 或 固定折抵（減法）</td></tr>
+      <tr><td>數值</td><td>折扣% 填 90 = 九折，填 0 = 免費贈送；固定折抵填金額</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-title">POS 付款方式</h3>
+  <p>自訂 POS 結帳可選擇的付款方式。</p>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>欄位</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td>啟用</td><td>關閉後不顯示於 POS 結帳選項</td></tr>
+      <tr><td>付款名稱</td><td>例如：現金、信用卡、Line Pay</td></tr>
+      <tr><td>現金找零</td><td>勾選後 POS 顯示收現欄位與找零計算（適用現金類）</td></tr>
+      <tr><td>排序</td><td>數字越小越靠前</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-title">顧客點單設定</h3>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>項目</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td>顧客點單菜單</td><td>指定 <span class="url-pill">/order/</span> 頁面使用的菜單；未指定時自動使用第一個啟用中的菜單</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-title">後台外觀配色</h3>
+  <p>可自由調整後台管理介面的配色，設定即時生效並跨裝置同步（儲存後寫入系統設定）。</p>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>設定項</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>色調模式</strong></td>
+        <td>
+          <strong>☀ 淺色</strong>：預設白底介面。<br>
+          <strong>🌙 深色</strong>：深底護眼介面，適合光線昏暗環境；Bootstrap 元件（表格、表單、Modal）自動切換深色。
+        </td>
+      </tr>
+      <tr>
+        <td><strong>側欄主題</strong></td>
+        <td>提供 8 組預設配色（午夜藍、深林綠、暗紫、石板灰、深紅、琥珀橙、青藍、玫瑰粉），點擊即時預覽。</td>
+      </tr>
+      <tr>
+        <td><strong>自訂主題</strong></td>
+        <td>
+          點擊最後一張「自訂 ✏」卡片後，出現三個顏色選擇器：<br>
+          • <strong>側欄底色</strong>：側邊欄背景色<br>
+          • <strong>側欄 Hover</strong>：滑鼠移過連結時的背景色<br>
+          • <strong>強調色</strong>：目前選中連結、Brand Icon 等強調元素的顏色<br>
+          支援 Color Picker 即時拾色或直接輸入 Hex 色碼，更改後立即預覽側欄。
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <ol class="step-list">
+    <li>選擇色調模式（深 / 淺色）。</li>
+    <li>點擊任意側欄主題卡片，或點擊「自訂」後使用顏色選擇器。</li>
+    <li>確認預覽後點擊「儲存外觀設定」，設定寫入系統並同步至其他裝置。</li>
+  </ol>
+  <div class="tip-box">
+    <i class="bi bi-lightbulb me-1"></i>
+    色調模式與側欄主題相互獨立，可任意組合，例如淺色模式 + 深林綠側欄。
+  </div>
+
+  <!-- ────────────────── 頁面顯示管理 ────────────────── -->
+  <h2 class="section-title" id="page-visibility">
+    <i class="bi bi-layout-sidebar me-2 text-primary"></i>頁面顯示管理
+  </h2>
+  <p>後台側欄 → <strong>系統設定</strong> → 下滑找到「頁面顯示管理」（需 <code>admin</code> 角色）。</p>
+  <p>控制後台左側導覽列各功能頁的顯示或隱藏，可依實際使用需求精簡介面。</p>
+  <ol class="step-list">
+    <li>勾選要顯示的功能頁（取消勾選即隱藏該頁面的側欄連結）。</li>
+    <li>點擊「儲存」，設定立即生效並套用至所有使用者。</li>
+  </ol>
+  <div class="tip-box">
+    <i class="bi bi-lightbulb me-1"></i>
+    隱藏頁面只是不顯示側欄連結，直接輸入對應網址仍可存取。若需完整限制功能，請搭配角色權限設定。
+  </div>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>功能群組</th><th>可管理頁面</th></tr></thead>
+    <tbody>
+      <tr><td>總覽</td><td>儀表板</td></tr>
+      <tr><td>倉儲管理</td><td>產品資料、倉庫管理、庫存查詢、庫存移動、快速出入庫</td></tr>
+      <tr><td>前台</td><td>開啟收銀台、顧客點單頁、備餐顯示、訂單管理、外送訂單管理</td></tr>
+      <tr><td>財務</td><td>銷售記錄、日結報表、電子發票</td></tr>
+      <tr><td>系統</td><td>菜單管理、發票設定、外送平台設定、操作紀錄、系統設定</td></tr>
+    </tbody>
+  </table>
+  <div class="tip-box">
+    <i class="bi bi-info-circle me-1"></i>
+    入出庫管理（入庫、出庫）的顯示狀態隨「庫存查詢」頁設定連動，不單獨列出。<code>admin</code> 帳號固定顯示分店管理，一般帳號的使用者管理由系統 role 控制，兩者均不進入模板設定。
+  </div>
+
+  <!-- ────────────────── 角色與權限 ────────────────── -->
+  <h2 class="section-title" id="roles">
+    <i class="bi bi-person-badge me-2 text-primary"></i>角色與權限
+  </h2>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>角色</th><th>可操作功能</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="badge bg-danger">admin</span></td>
+        <td>全部功能，含使用者管理、系統設定（含頁面顯示管理）、刪除資料</td>
+      </tr>
+      <tr>
+        <td><span class="badge bg-warning text-dark">operator</span></td>
+        <td>產品、倉庫、庫存、入出庫、菜單、POS、顧客訂單管理、外送；<br>不可管理使用者及系統設定</td>
+      </tr>
+      <tr>
+        <td><span class="badge bg-secondary">viewer</span></td>
+        <td>僅能查看資料，不可新增、修改、刪除</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- ────────────────── 使用者管理 ────────────────── -->
+  <h2 class="section-title" id="user-mgmt">
+    <i class="bi bi-people me-2 text-primary"></i>使用者管理
+  </h2>
+  <p>後台側欄 → <strong>使用者管理</strong>（需 <code>admin</code> 角色）。</p>
+  <ol class="step-list">
+    <li>點擊「＋ 新增使用者」，填入 Email、密碼、角色後儲存。</li>
+    <li>點擊「編輯」可修改密碼或角色。</li>
+    <li>停用帳號後該使用者無法登入，資料保留。</li>
+  </ol>
+  <div class="warn-box">
+    <i class="bi bi-exclamation-triangle me-1"></i>
+    請至少保留一個 <code>admin</code> 帳號，以免失去系統管理權限。
+  </div>
+
+  <!-- ────────────────── 操作紀錄 ────────────────── -->
+  <h2 class="section-title" id="logs">
+    <i class="bi bi-journal-text me-2 text-primary"></i>操作紀錄
+  </h2>
+  <p>後台側欄 → <strong>操作紀錄</strong>。記錄所有登入、新增、修改、刪除等操作，可依使用者或操作類型篩選，用於稽核追蹤。</p>
+
+  <!-- ────────────────── 環境設定 ────────────────── -->
+  <h2 class="section-title" id="env">
+    <i class="bi bi-file-earmark-code me-2 text-primary"></i>環境設定（.env）
+  </h2>
+  <p>系統部署時透過專案根目錄的 <code>.env</code> 檔案設定環境參數（由 <code>.env.default</code> 複製後修改）。</p>
+
+  <h3 class="sub-title">Port 設定</h3>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>變數</th><th>預設值</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>FLASK_PORT</code></td><td><code>5000</code></td>
+        <td>Flask 內部 Port。若 5000 被佔用（macOS AirPlay），可改為 <code>5001</code>；nginx 會自動跟著連對應 Port</td>
+      </tr>
+      <tr>
+        <td><code>APP_PORT</code></td><td><code>80</code></td>
+        <td>nginx 對外監聽 Port，使用者實際連線的 Port</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-title">SSL / 網域設定</h3>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>變數</th><th>預設值</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>NGINX_MODE</code></td><td><code>http</code></td>
+        <td>
+          nginx 模式：<br>
+          <code>http</code> — 純 HTTP，本機 / IP 直連使用<br>
+          <code>cloudflare</code> — Cloudflare Origin CA SSL<br>
+          <code>https-letsencrypt</code> — Let's Encrypt SSL
+        </td>
+      </tr>
+      <tr>
+        <td><code>DOMAIN</code></td><td><code>_</code></td>
+        <td>對外域名。<code>_</code> 代表接受任何域名（IP 直連）；啟用 SSL 時填入實際域名</td>
+      </tr>
+      <tr>
+        <td><code>CF_CERT_DIR</code></td><td><code>./conf/nginx/certs/cloudflare</code></td>
+        <td><code>NGINX_MODE=cloudflare</code> 時，存放 <code>origin.pem</code> 與 <code>origin.key</code> 的目錄</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-title">JWT Token 設定</h3>
+  <table class="table doc-table table-bordered">
+    <thead><tr><th>變數</th><th>預設值</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>JWT_ACCESS_TOKEN_EXPIRES_HOURS</code></td><td><code>8</code></td>
+        <td>Access Token 有效時數；超時需重新登入</td>
+      </tr>
+      <tr>
+        <td><code>JWT_REFRESH_TOKEN_EXPIRES_DAYS</code></td><td><code>30</code></td>
+        <td>「記住我」用的 Refresh Token 有效天數</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-title">Cloudflare SSL 設定步驟</h3>
+  <ol class="step-list">
+    <li>至 Cloudflare Dashboard → SSL/TLS → Origin Server → <strong>Create Certificate</strong>，下載 <code>.pem</code> 與 <code>.key</code>。</li>
+    <li>將憑證放至 <code>CF_CERT_DIR</code> 指定目錄（預設 <code>conf/nginx/certs/cloudflare/</code>），檔名需為 <code>origin.pem</code> 與 <code>origin.key</code>。</li>
+    <li>在 <code>.env</code> 設定 <code>NGINX_MODE=cloudflare</code>、<code>DOMAIN=your.domain.com</code>。</li>
+    <li>Cloudflare SSL/TLS 模式改為「Full (Strict)」。</li>
+    <li>執行 <code>docker compose up -d nginx</code> 重啟 nginx 使設定生效。</li>
+  </ol>
+
+  <div class="text-muted small mt-5 pt-3 border-top">
+    WMS 倉儲管理系統 &copy; {{ now }} &nbsp;|&nbsp;
+    <a href="/admin/" target="_blank">後台管理</a> &nbsp;|&nbsp;
+    <a href="/apidocs/" target="_blank">API 文件</a>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // 側欄 ScrollSpy
+  const links    = document.querySelectorAll('#sidebar .nav-link[href^="#"]');
+  const sections = [...links].map(l => document.querySelector(l.getAttribute('href'))).filter(Boolean);
+
+  function onScroll() {
+    let cur = sections[0];
+    sections.forEach(s => { if (window.scrollY >= s.offsetTop - 100) cur = s; });
+    links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + cur.id));
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+</script>
+</body>
+</html>

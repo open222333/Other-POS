@@ -1,0 +1,87 @@
+[LOG]
+; 關閉log功能 輸入選項 (true, True, 1) 預設 不關閉
+; LOG_DISABLE=1
+
+; logs路徑 預設 logs
+; LOG_PATH=
+
+; 關閉紀錄log檔案 輸入選項 (true, True, 1)  預設 不關閉
+; LOG_FILE_DISABLE=1
+
+; 設定紀錄log等級 DEBUG,INFO,WARNING,ERROR,CRITICAL 預設WARNING
+; LOG_LEVEL=
+
+[SETTING]
+; flask json 設定檔路徑 預設值 conf/flask.json
+; FLASK_JSON_PATH=
+
+; 後台管理頁面名稱
+ADMIN_TITLE=POS 收銀系統
+
+; [SEC] API 文件（Swagger /apidocs）是否啟用。
+; 預設：FLASK_ENV=production 時關閉，其他環境（development/testing）開啟。
+; 正式環境若需暫時查閱 API 文件，明確設為 true 並記得改完再關閉；
+; 對外站台不建議開啟（等同公開完整 API 路徑/參數地圖）。
+; ENABLE_SWAGGER=false
+
+[MONGO]
+; MongoDB 連線 URI 預設 mongodb://localhost:27017
+; [OPT-N1] 若 MongoDB 已啟用 replica set（見 docker-compose.db.yml 的 rs0，
+; 交易一致性 / Change Streams 皆需要），連線字串需加上 ?replicaSet=rs0，例如：
+;   MONGO_URI=mongodb://mongo:27017/?replicaSet=rs0
+; 未加此參數，或連到 standalone MongoDB，程式會自動偵測並退回非交易寫入
+; （src/mongo.py::supports_transactions()），行為不受影響，僅少了交易保護。
+MONGO_URI=mongodb://localhost:27017
+
+; MongoDB 資料庫名稱 (WMS 使用 wms)
+MONGO_DB=wms
+
+[MYSQL]
+; MySQL 主機 預設 localhost
+MYSQL_HOST=localhost
+
+; MySQL 埠號 預設 3306
+; MYSQL_PORT=3306
+
+; MySQL 使用者 預設 root
+MYSQL_USER=root
+
+; MySQL 密碼
+MYSQL_PASSWORD=
+
+; MySQL 資料庫名稱 預設 flask_app
+MYSQL_DB=flask_app
+
+[REDIS]
+; Redis 主機 預設 localhost
+REDIS_HOST=localhost
+
+; Redis 埠號 預設 6379
+; REDIS_PORT=6379
+
+; Redis 密碼（無則留空）
+; REDIS_PASSWORD=
+
+; Redis DB 編號 預設 0
+; REDIS_DB=0
+
+[GUNICORN]
+; Worker 程序數，預設 max(2, CPU + 1)（1 vCPU = 2）。每個程序約 80MB，記憶體吃緊時優先降這個
+; WORKERS=2
+
+; 每個 Worker 的執行緒數（worker_class=gthread），預設 4。
+; 總併發 = WORKERS × THREADS；SSE 長連線（廚房看板、顧客點餐）每條佔用一個執行緒
+; THREADS=4
+
+; 每個 Worker 處理幾個請求後自動重啟以釋放碎片化記憶體，預設 1000；0 = 停用
+; MAX_REQUESTS=1000
+; MAX_REQUESTS_JITTER=100
+
+; Worker 類型，gthread 省記憶體（多執行緒）；gevent 高並發
+; WORKER_CLASS=gthread
+
+; 請求逾時秒數（SSE 長連線需要較大值）
+; TIMEOUT=120
+
+; 綁定位址（Docker 內用 0.0.0.0，純主機部署用 127.0.0.1）
+; BIND=0.0.0.0:5000

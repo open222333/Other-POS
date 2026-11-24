@@ -1,0 +1,300 @@
+/* ── CSS variables ── */
+:root {
+  --sidebar-w:      230px;
+  --sidebar-bg:     #1a1d2e;
+  --sidebar-hover:  #2d3250;
+  --accent:         #5c7cfa;
+
+  /* Layout — light mode defaults */
+  --content-bg:     #f4f6fb;
+  --topbar-bg:      #ffffff;
+  --topbar-border:  #e9ecef;
+  --text-main:      #333333;
+  --card-bg:        #ffffff;
+  --card-border:    #f0f0f0;
+  --table-th-bg:    #fafafa;
+  --table-th-color: #666666;
+  --table-border:   #eeeeee;
+}
+
+/* ── Dark Mode — set by .admin-dark class on AdminLayout root ── */
+/* [U13] 深色模式文字顏色：Bootstrap 只在 <body> 套用 color，[data-bs-theme=dark] 的子樹不會重新繼承，
+   沒有指定顏色的標題（h5/h6）、.stat-num 等會沿用 body 的深色字而看不見，這裡在根節點重新指定 */
+.admin-dark { color: var(--bs-body-color); }
+.admin-dark .stat-label { color: #9ca3af; }
+/* iOS 回彈捲動、內容不足一屏時露出的 body 底色也改深色 */
+body:has(.admin-dark) { background: #12141e; }
+
+.admin-dark {
+  --content-bg:     #12141e;
+  --topbar-bg:      #1e2130;
+  --topbar-border:  rgba(255,255,255,.08);
+  --text-main:      #e5e7eb;
+  --card-bg:        #1e2130;
+  --card-border:    rgba(255,255,255,.08);
+  --table-th-bg:    #12141e;
+  --table-th-color: #9ca3af;
+  --table-border:   rgba(255,255,255,.06);
+}
+
+body {
+  margin: 0;
+  background: #f4f6fb;
+  font-size: .93rem;
+  /* [MOBILE] 手機橫拿時避開瀏海（配合 index.html 的 viewport-fit=cover） */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* ── Tables ── */
+.table-card {
+  background: var(--card-bg, #fff);
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  overflow: hidden;
+}
+.table-card .table-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--card-border, #f0f0f0);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.table-card .table-header h6 { margin: 0; font-weight: 600; }
+.table th {
+  font-size: .8rem; font-weight: 600; color: var(--table-th-color, #666);
+  background: var(--table-th-bg, #fafafa);
+  border-bottom: 1px solid var(--table-border, #eee);
+  white-space: nowrap;
+}
+.table td { vertical-align: middle; font-size: .87rem; }
+
+/* ── Stat cards ── */
+.stat-card {
+  background: var(--card-bg, #fff);
+  border-radius: 12px; padding: 20px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  display: flex; align-items: center; gap: 16px;
+}
+.stat-icon {
+  width: 48px; height: 48px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.4rem; flex-shrink: 0;
+}
+.stat-num   { font-size: 1.8rem; font-weight: 700; line-height: 1; }
+.stat-label { color: #888; font-size: .82rem; margin-top: 2px; }
+
+/* ── Status badges ── */
+.order-status {
+  display: inline-block; padding: 2px 10px; border-radius: 20px;
+  font-size: .78rem; font-weight: 600;
+}
+.badge-pending   { background: #fff3cd; color: #856404; }
+.badge-confirmed { background: #cfe2ff; color: #0a58ca; }
+.badge-completed { background: #d1e7dd; color: #0a3622; }
+.badge-cancelled { background: #f8d7da; color: #842029; }
+
+/* ── Toolbar ── */
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.low-stock { color: #dc3545; font-weight: 600; }
+
+/* ── Help tip ── */
+.help-tip {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; border-radius: 50%; background: #adb5bd; color: #fff;
+  font-size: .6rem; font-weight: 700; cursor: pointer; vertical-align: middle;
+  margin-left: 2px; border: none; padding: 0; line-height: 1; flex-shrink: 0;
+}
+.help-tip:hover { background: var(--accent); }
+
+/* ── Touch device select fix ── */
+@media (pointer: coarse) {
+  select, select option { font-size: 16px !important; }
+}
+
+/* ══ [MOBILE] 手機版共用規則（< 768px，僅螢幕；列印不套用，避免 QR 桌卡等列印版面變卡片）══ */
+@media screen and (max-width: 767.98px) {
+  /* iOS：輸入框字級小於 16px 會在聚焦時自動放大畫面 */
+  input.form-control, textarea.form-control, .form-select { font-size: 16px; }
+
+  /* 列表卡片頭：標題與工具列各占一列，篩選欄位平均分配寬度（覆寫頁面內的固定寬度） */
+  .table-card { border-radius: 10px; }
+  .table-card .table-header { padding: 12px; }
+  .table-card .table-header > h6 { width: 100%; }
+  .table-card .table-header .toolbar { width: 100%; }
+  .table-card .table-header > div { flex-wrap: wrap; max-width: 100%; }
+  .toolbar > .form-control, .toolbar > .form-select, .toolbar > .input-group,
+  .table-card .table-header .form-control, .table-card .table-header .form-select {
+    flex: 1 1 140px; width: auto !important; min-width: 0;
+  }
+  .toolbar > .btn { min-height: 36px; }
+
+  /* 統計卡 */
+  .stat-card { padding: 14px; gap: 12px; }
+  .stat-num  { font-size: 1.4rem; }
+
+  /* [U17] 頁面本身包了 .container-fluid（分店、發票、QR、付款設定）時，與 #content 的內距重複，
+     小螢幕上左右各多吃 24px；手機上拿掉這層內距 */
+  #content > .container-fluid { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
+
+  /* [U17] 日期區間：兩個日期欄與中間的「～」固定同一列（原本換行後「～」單獨留在上一列尾端） */
+  .date-range { display: flex; width: 100%; min-width: 0; }
+  .toolbar > .date-range, .table-card .table-header .date-range { flex: 1 1 100%; }
+  .date-range > .form-control,
+  .table-card .table-header .date-range > .form-control { flex: 1 1 0; min-width: 0; width: auto !important; }
+
+  /* 大型彈窗（modal-lg / modal-xl）在手機改全螢幕；小確認框維持原樣 */
+  .modal-dialog.modal-lg, .modal-dialog.modal-xl {
+    margin: 0; max-width: none; width: 100%; min-height: 100%;
+  }
+  .modal-dialog.modal-lg .modal-content, .modal-dialog.modal-xl .modal-content {
+    min-height: 100vh; min-height: 100dvh; border-radius: 0; border: 0;
+  }
+  .modal-dialog.modal-lg .modal-footer, .modal-dialog.modal-xl .modal-footer {
+    position: sticky; bottom: 0; background: var(--bs-modal-bg, #fff);
+    padding-bottom: calc(.75rem + env(safe-area-inset-bottom));
+  }
+  .modal-footer .btn { min-height: 42px; }
+
+  /* ── v-stack-table：表格每列改為卡片（見 src/directives/stackTable.ts）── */
+  .table-responsive:has(> .table-stack) { overflow: visible; }
+  .table-stack { border-collapse: separate; }
+  .table-stack thead { display: none; }
+  .table-stack, .table-stack tbody, .table-stack tr, .table-stack td { display: block; width: 100%; }
+  .table-stack tbody { padding: 8px; }
+  .table-stack tr {
+    background: var(--card-bg, #fff);
+    border: 1px solid var(--table-border, #e9ecef);
+    border-radius: 10px;
+    padding: 6px 12px;
+    margin-bottom: 8px;
+  }
+  .table-stack td {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    border: 0 !important; padding: 6px 0 !important;
+    text-align: right !important; max-width: none !important;
+    white-space: normal !important; word-break: break-word;
+    background: transparent !important;
+  }
+  .table-stack td + td { border-top: 1px dashed var(--table-border, #eee) !important; }
+  .table-stack td::before {
+    content: attr(data-label);
+    flex-shrink: 0; max-width: 40%;
+    text-align: left; font-size: .78rem; font-weight: 600;
+    color: var(--table-th-color, #6c757d);
+  }
+  .table-stack td[data-label=""]::before, .table-stack td:not([data-label])::before { content: none; }
+  .table-stack td[data-label=""] { justify-content: flex-end; }
+  /* 載入中／無資料等跨欄的列 */
+  .table-stack td[colspan] { justify-content: center; text-align: center !important; }
+  .table-stack tr:has(> td[colspan]:only-child) { border-style: dashed; }
+  /* 操作按鈕在卡片內放大 */
+  .table-stack td .btn-sm, .table-stack td .btn-xs { min-height: 34px; min-width: 34px; }
+
+  /* [U13] 卡片排版（class 由 stackTable.ts 標記）*/
+  .table-stack tr { position: relative; }
+  .table-stack td.stack-title {
+    display: block; text-align: left !important;
+    font-size: 1rem; font-weight: 600; padding: 8px 0 !important;
+  }
+  .table-stack td.stack-title::before { content: none; }
+  .table-stack tr:has(> td.stack-check) td.stack-title { padding-right: 32px !important; }
+  .table-stack td.stack-check {
+    position: absolute; top: 10px; right: 12px; width: auto;
+    padding: 0 !important; border: 0 !important;
+  }
+  .table-stack td.stack-check + td { border-top: 0 !important; }
+  .table-stack td.stack-empty { display: none; }
+  .table-stack td.stack-actions {
+    justify-content: flex-end; flex-wrap: wrap; gap: 6px;
+    padding-top: 10px !important;
+  }
+  .table-stack td.stack-actions::before { content: none; }
+}
+
+/* ══ [U17] 極小螢幕（< 400px，例如 iPhone SE／小尺寸 Android 360px、320px）══ */
+@media screen and (max-width: 399.98px) {
+  /* 統計卡在兩欄排列時只剩約 130px，48px 圖示＋內距會把標題擠成一字一行 */
+  .stat-card  { padding: 10px; gap: 8px; }
+  .stat-icon  { width: 34px; height: 34px; font-size: 1.05rem; border-radius: 8px; }
+  .stat-num   { font-size: 1.2rem; }
+  .stat-label { font-size: .74rem; }
+  /* 卡片列表左右內距再縮一點 */
+  .table-stack tbody { padding: 6px; }
+  .table-stack tr { padding: 4px 10px; }
+}
+
+/* ══ [U17] 超寬螢幕（≥ 2200px，例如 27 吋以上 1440p／4K 未縮放）：整體字級放大一級，
+   Bootstrap 間距與元件大多以 rem 計算，會一起等比放大；一般 1920 以下不受影響 ══ */
+@media screen and (min-width: 2200px) {
+  html { font-size: 17px; }
+}
+
+/* 日期區間（[U17]）：兩個日期欄＋中間分隔字，桌機維持原本寬度 */
+.date-range { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+
+/* [U6] 有自製彈窗開啟時鎖住背景捲動（由 plugins/modalEnhancer.ts 切換） */
+body.app-modal-open { overflow: hidden; overscroll-behavior: contain; }
+
+/* [U2] 搜尋框清除鈕：統一用 <input type="search"> 的原生「×」（點擊或按 Esc 即清空，並觸發 input／search 事件，v-model 自動同步）
+   Bootstrap 未特別樣式化，這裡讓它在淺色／深色模式都看得見、手機上好點 */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none; appearance: none;
+  width: 1em; height: 1em; margin-left: .35em; cursor: pointer; opacity: .55;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 15A7 7 0 1 0 8 1a7 7 0 0 0 0 14zM5.35 4.65 8 7.29l2.65-2.64.7.7L8.71 8l2.64 2.65-.7.7L8 8.71l-2.65 2.64-.7-.7L7.29 8 4.65 5.35z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 15A7 7 0 1 0 8 1a7 7 0 0 0 0 14zM5.35 4.65 8 7.29l2.65-2.64.7.7L8.71 8l2.64 2.65-.7.7L8 8.71l-2.65 2.64-.7-.7L7.29 8 4.65 5.35z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+input[type="search"]::-webkit-search-cancel-button:hover { opacity: .85; }
+
+/* ══ [U12] 共用工具 class：取代各頁面的行內 style="..."（2026-11 第七輪）══
+   沿用 Bootstrap 工具 class 的寫法加 !important，讓它跟原本的行內樣式一樣優先；
+   手機版覆寫規則（上方 @media 區塊，例如 .table-card .table-header .form-control 的 width:auto !important）
+   選擇器較具體，仍可蓋過，不必再為每頁寫特例。Bootstrap 已有的（d-none、text-end、fw-semibold、min-vh-100…）直接用 Bootstrap 的。 */
+
+/* 固定寬度（篩選列下拉／輸入框、表頭欄寬）*/
+.wpx-36  { width: 36px  !important; }  .wpx-70  { width: 70px  !important; }
+.wpx-80  { width: 80px  !important; }  .wpx-90  { width: 90px  !important; }
+.wpx-100 { width: 100px !important; }  .wpx-110 { width: 110px !important; }
+.wpx-120 { width: 120px !important; }  .wpx-130 { width: 130px !important; }
+.wpx-140 { width: 140px !important; }  .wpx-150 { width: 150px !important; }
+.wpx-160 { width: 160px !important; }  .wpx-180 { width: 180px !important; }
+.wpx-380 { width: 380px !important; }
+/* 最大寬／高 */
+.mwpx-150 { max-width: 150px !important; }  .mwpx-160 { max-width: 160px !important; }
+.mwpx-180 { max-width: 180px !important; }  .mwpx-200 { max-width: 200px !important; }
+.mwpx-260 { max-width: 260px !important; }  .mwpx-320 { max-width: 320px !important; }
+.mwpx-360 { max-width: 360px !important; }  .mwpx-560 { max-width: 560px !important; }
+.mwpx-680 { max-width: 680px !important; }  .mw-95vw  { max-width: 95vw  !important; }
+.mhpx-160 { max-height: 160px !important; } .mhpx-180 { max-height: 180px !important; }
+.mh-60vh  { max-height: 60vh  !important; }
+/* 字級（數字 = rem × 100，例：fz-75 = .75rem）*/
+.fz-65  { font-size: .65rem !important; }  .fz-70  { font-size: .7rem  !important; }
+.fz-72  { font-size: .72rem !important; }  .fz-75  { font-size: .75rem !important; }
+.fz-82  { font-size: .82rem !important; }  .fz-85  { font-size: .85rem !important; }
+.fz-93  { font-size: .93rem !important; }  .fz-110 { font-size: 1.1rem !important; }
+.fz-220 { font-size: 2.2rem !important; }  .fz-260 { font-size: 2.6rem !important; }
+.fz-300 { font-size: 3rem   !important; }  .fz-350 { font-size: 3.5rem !important; }
+/* 自製彈窗的半透明遮罩與層級 */
+.bg-dim-40 { background: rgba(0,0,0,.4)  !important; }
+.bg-dim-45 { background: rgba(0,0,0,.45) !important; }
+.bg-dim-50 { background: rgba(0,0,0,.5)  !important; }
+.bg-dim-55 { background: rgba(0,0,0,.55) !important; }
+.z-1055  { z-index: 1055  !important; }  .z-1060  { z-index: 1060  !important; }
+.z-9999  { z-index: 9999  !important; }  .z-10050 { z-index: 10050 !important; }
+/* 加大的 form-switch 開關 */
+.form-check-input.switch-lg { width: 2.5em; height: 1.3em; cursor: pointer; }
+.form-check-input.switch-md { width: 2.2em; height: 1.2em; cursor: pointer; }
+.form-check-input.switch-sm { width: 2em;   height: 1.1em; cursor: pointer; }
+/* 其他 */
+.cursor-pointer      { cursor: pointer !important; }
+.opacity-20          { opacity: .2 !important; }
+.opacity-30          { opacity: .3 !important; }
+.text-inherit        { color: inherit !important; }
+.break-all           { word-break: break-all !important; }
+.ws-pre-line         { white-space: pre-line !important; }
+.ls-wide             { letter-spacing: .05em !important; }
+.text-truncate-only  { text-overflow: ellipsis !important; }
+.grid-full           { grid-column: 1 / -1 !important; }
