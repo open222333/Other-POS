@@ -4,6 +4,7 @@
 
 | 文件 | 用途 | 維護時機 |
 |---|---|---|
+| [`TABLET_APP_PLAN.md`](TABLET_APP_PLAN.md) | 平板 App 待辦方案：Capacitor 包現有前端、出單機（Star／Epson／普威爾／GoDEX）列印、分期與待決事項 | 開始實作或決定待決事項時更新 |
 | [`POS_STANDALONE_PLAN.md`](POS_STANDALONE_PLAN.md) | 自 WMS 分出 POS 的規劃與進度（拆除項目 B1–B13、F1–F9 已完成；門市回饋待辦） | 實作門市回饋項目時更新 |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | 架構參考：模組一覽、資料庫關聯圖、Redis key、索引、外送對應解析順序、實作備忘（常見坑）、k6/seed 測試工具 | 架構、資料模型或關鍵流程改動時同步更新 |
 | [`API.md`](API.md) | 全部後端 API 端點參考表：方法、路徑、說明、權限（admin/operator/cashier/JWT/公開）。依 Blueprint 分節 | 新增或改動任何 API 端點時**同步更新** |

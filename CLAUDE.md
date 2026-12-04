@@ -33,6 +33,7 @@ Flask + MongoDB + Vue 3 的多店家餐飲 POS 系統（自 Python-ERP_WMS 分�
 | `docs/FIXES.md` | Bug / 安全修復歷史記錄。這些問題已修復，勿重複回報 |
 | `docs/OPTIMIZATION_REPORT.md` | 待處理的優化項目清單（P0-P2） |
 | `docs/POS_STANDALONE_PLAN.md` | 自 WMS 分出的規劃、已完成項目、門市回饋待辦 |
+| `docs/TABLET_APP_PLAN.md` | 平板 App（Capacitor）與出單機列印待辦方案 |
 
 ## Build 與測試
 
@@ -42,6 +43,11 @@ Flask + MongoDB + Vue 3 的多店家餐飲 POS 系統（自 Python-ERP_WMS 分�
 | Docker Dev（快速迭代） | `nvm use 18 && cd frontend && npm run build`，再 `docker compose -f docker-compose.yml -f docker-compose.dev.yml restart nginx` |
 | 本機熱更新（最快） | `python run.py`（Flask :5000）+ `cd frontend && npm run dev`（Vite :3000 自動 proxy） |
 | 單元測試 | `python3 -m pytest tests/unit -q`（mongomock/fakeredis，無需真 DB；新增後端功能時同步加測試） |
+
+## Git 規則
+
+- commit 訊息一律用中文
+- 直接 commit 在 `main`，不另開分支；不 push（除非另外要求）
 
 ## 專案級硬規則
 

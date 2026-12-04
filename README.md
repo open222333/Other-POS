@@ -1344,7 +1344,7 @@ curl -X POST http://127.0.0.1/customer-order/ \
 5. 點擊「結帳」→ 選擇付款方式（現金 / 刷卡 / 混合）
       ↓ 建立 pos_orders 紀錄（含 store_id）
 6. 顯示找零金額
-7. 列印收據（window.print()）
+7. 列印收據：尚未實作（出單機規劃見 `docs/TABLET_APP_PLAN.md`）
 ```
 
 **退款**：後台「銷售記錄」→ 查看詳情 → 退款（operator+ 限定）  
