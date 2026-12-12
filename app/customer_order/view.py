@@ -45,6 +45,7 @@ from src.models.menu import Menu
 from src.models.settings import SystemSettings
 from src.cache import cached_json  # [OPT-N3] 菜單 payload Redis 快取
 from src.models.log import Log
+from app.extensions import limiter
 from src.permissions import (require_role, get_store_filter, get_current_store_id,
                              store_filter_from_claims)
 
@@ -196,8 +197,67 @@ def get_order_menu():
     return resp
 
 
+
+# ── 顧客訂單：以菜單重新計價 ──────────────────────
+# 公開端點不能相信前端送來的 price／extra_price（可被改成 0 元），
+# 一律以菜單上的品項單價與客製化加價重新計算，再存入訂單。
+MAX_ITEM_QTY = 99
+
+
+def _price_customer_items(menu: dict, raw_items: list):
+    """
+    回傳 (items, error_message)。items 為重新計價後、只保留必要欄位的品項：
+    {item_id, item_name, qty, price（含加價單價）, customizations[{group_name, choice_name, extra_price}], note}
+    """
+    menu_items = {str(it.get('_id')): it for it in (menu.get('items') or [])}
+    priced = []
+    for idx, raw in enumerate(raw_items, start=1):
+        mi = menu_items.get(str(raw.get('item_id') or ''))
+        if not mi or int(mi.get('status', 1)) != 1:
+            return None, f'第 {idx} 筆品項不在目前菜單或已停售，請重新整理菜單'
+        qty = raw.get('qty', 0)
+        if isinstance(qty, bool) or not isinstance(qty, (int, float)) or qty != int(qty) \
+                or not (1 <= int(qty) <= MAX_ITEM_QTY):
+            return None, f'第 {idx} 筆品項數量無效（1～{MAX_ITEM_QTY} 的整數）'
+
+        groups = list(mi.get('applied_groups') or []) + list(mi.get('customizations') or [])
+        by_id   = {str(g.get('_id')): g for g in groups if g.get('_id')}
+        by_name = {(g.get('name') or ''): g for g in groups}
+        custs = []
+        for c in (raw.get('customizations') or []):
+            if not isinstance(c, dict):
+                return None, f'第 {idx} 筆品項客製化格式錯誤'
+            grp = by_id.get(str(c.get('group_id') or '')) or by_name.get(c.get('group_name') or '')
+            choice = None
+            if grp:
+                for ch in grp.get('choices') or []:
+                    if (c.get('choice_id') and str(ch.get('_id')) == str(c['choice_id'])) \
+                            or (not c.get('choice_id') and ch.get('name') == c.get('choice_name')):
+                        choice = ch
+                        break
+            if not choice:
+                return None, f'第 {idx} 筆品項的客製化選項已變更，請重新選擇'
+            custs.append({
+                'group_name':  grp.get('name', ''),
+                'choice_name': choice.get('name', ''),
+                'extra_price': float(choice.get('extra_price') or 0),
+            })
+
+        unit_price = float(mi.get('price') or 0) + sum(c['extra_price'] for c in custs)
+        priced.append({
+            'item_id':        str(mi['_id']),
+            'item_name':      mi.get('name', ''),
+            'qty':            int(qty),
+            'price':          round(unit_price, 2),
+            'customizations': custs,
+            'note':           str(raw.get('note') or '')[:200],
+        })
+    return priced, None
+
+
 # ── 公開：顧客建立訂單 ────────────────────────────
 @app_customer_order.route('/', methods=['POST'])
+@limiter.limit("30 per minute; 600 per hour")   # 公開端點，防止惡意灌單（以用戶端 IP 計）
 def create_order():
     """
     公開 API：顧客建立點餐訂單
@@ -261,36 +321,27 @@ def create_order():
     if len(items) > 50:
         return jsonify({'success': False, 'message': '單筆訂單品項不得超過 50 項'}), 400
 
-    # 基本欄位驗證
+    # 基本欄位驗證（型別／結構）
     for i, it in enumerate(items):
-        if not it.get('item_name'):
+        if not isinstance(it, dict):
             return jsonify({'success': False,
-                            'message': f'第 {i+1} 筆品項缺少名稱'}), 400
-        if not isinstance(it.get('qty', 0), (int, float)) or it.get('qty', 0) <= 0:
-            return jsonify({'success': False,
-                            'message': f'第 {i+1} 筆品項數量無效'}), 400
-    # [REFACTOR] pydantic 型別/結構防線：非數字 price 原會在下方 float() 拋 ValueError → 500
+                            'message': f'第 {i+1} 筆品項格式錯誤'}), 400
+    # [REFACTOR] pydantic 型別/結構防線
     _, _schema_err = validate_payload(CustomerOrderCreate, data, message='品項金額格式錯誤')
     if _schema_err:
         return _schema_err
-    for item in items:
-        if int(item.get('qty', 0)) <= 0:
-            return jsonify({'success': False, 'message': '品項數量必須大於 0'}), 400
-        if float(item.get('price', -1)) < 0:
-            return jsonify({'success': False, 'message': '品項價格不得為負數'}), 400
 
-    try:
-        computed_total = round(
-            sum(float(it.get('price', 0)) * float(it.get('qty', 0)) for it in items), 2
-        )
-    except (ValueError, TypeError):
-        return jsonify({'success': False, 'message': '品項金額格式錯誤'}), 400
-    # 從菜單繼承 store_id（掃 QR 點餐屬公開端點，無 JWT，靠 menu 判斷分店）
-    order_store_id = None
-    if menu_id:
-        m = Menu.find_by_id(menu_id)
-        if m and m.get('store_id'):
-            order_store_id = m['store_id']
+    # 以菜單重新計價（不採用前端送來的價格）；分店由菜單決定
+    menu = Menu.find_by_id(menu_id) if menu_id else _load_default_menu()
+    if not menu or int(menu.get('status', 1)) != 1:
+        return jsonify({'success': False, 'message': '菜單不存在或已停用，請重新整理'}), 400
+    items, price_err = _price_customer_items(menu, items)
+    if price_err:
+        return jsonify({'success': False, 'message': price_err}), 400
+    computed_total = round(sum(it['price'] * it['qty'] for it in items), 2)
+    order_store_id = menu.get('store_id') or None
+    menu_id = menu['_id']
+    remark = str(remark or '')[:500]
     oid = CustomerOrder.create(
         table_no=table_no,
         items=items,

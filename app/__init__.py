@@ -20,6 +20,12 @@ import json
 
 app = Flask(__name__)
 
+# 部署在 nginx 反向代理後：讓 request.remote_addr 取 nginx 設定的 X-Forwarded-For 最後一段（真實用戶端 IP）。
+# 沒有這行時所有請求的來源 IP 都是 nginx 容器，登入限流（10 次／分）會變成「全站共用」，
+# 多位員工同時登入就被擋，攻擊者也能藉此鎖住所有人的登入。api 容器只 expose 給 nginx，不會被直接偽造。
+from werkzeug.middleware.proxy_fix import ProxyFix
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+
 # ── 登入速率限制（Redis backend，跨 worker 共享計數）────
 _redis_uri = (
     f"redis://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}"

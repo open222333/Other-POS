@@ -2,6 +2,20 @@
 
 > **Other-POS 注意**：本檔沿用自 Python-ERP_WMS，提到產品、倉庫、庫存、出入庫的條目是 WMS 版的歷史紀錄，那些模組在本專案已移除。
 
+## 2026-12-12 檢查優化：點餐計價、限流、台灣時間分日
+
+| 檔案 | 問題 | 修復說明 |
+|---|---|---|
+| `app/customer_order/view.py`、`frontend/src/views/OrderView.vue` | **公開點餐端點直接採用前端送來的 `price`／`extra_price`**，改請求即可 0 元下單，金額一路帶進結帳後的銷售單與營收 | 新增 `_price_customer_items()`：依菜單（未帶 `menu_id` 用預設菜單）重新計算單價＋客製加價，品名也取菜單；品項不在菜單／已停售、選項不存在、數量非 1–99 整數一律 400；品項只保留必要欄位、備註限長。前端多送 `group_id`／`choice_id` 供比對（舊版只帶名稱仍可用） |
+| `app/__init__.py` | 未套 `ProxyFix`，nginx 後方所有請求 IP 都是 nginx 容器：登入限流 10 次／分變成**全站共用**（多人同時登入被擋、攻擊者可鎖住所有人登入），操作紀錄 IP 也不正確 | `ProxyFix(x_for=1, x_proto=1)`，只信任 nginx 填的最後一段 X-Forwarded-For（api 容器只 expose 給 nginx） |
+| `app/customer_order/view.py` | 公開建單無限流（Backlog B2） | `POST /customer-order/` 每 IP 30 次／分、600 次／時 |
+| `src/models/pos.py` | 日結報表「現金收入」加總的是顧客遞出的金額（含找零），收 1000 找 920 會算成 1000 | 改為 `cash_amount − change_amount` |
+| `src/timeutil.py`（新增）、`app/pos/view.py`、`app/invoice/view.py`、`src/models/{pos,customer_order,delivery}.py` | 報表、銷售／發票列表篩選、單號日期、掃碼點單營業日都以 UTC 切日（D4）：台灣 00:00–08:00 的單算到前一天 | 一律以 Asia/Taipei 切日、查詢時換回 UTC（儲存仍為 UTC）；`$dateToString` 加 `timezone`。**部署當天** 08:00 前已建立的掃碼點單 `order_date` 仍是 UTC 日期，隔天起正常 |
+| `src/models/pos.py` | POS 單號「日期＋4 碼隨機」可能重複、不連號（D7） | 改用 `counters` 當日連號 `POS-YYYYMMDD-NNNN` |
+| `requirements.txt`、`src/__init__.py`、`conf/config.ini.default` | 未使用的 `opencv-python-headless`（約 90MB）、`fake-useragent`、`PyMySQL` 與 MySQL 設定（N5） | 移除；`cryptography` 註解改為實際用途（ECPay AES） |
+
+驗證：`python3 -m pytest tests/unit -q` 全過（新增 `test_customer_order_pricing.py`、`test_taipei_time.py`）；`vite build` 成功。報表 aggregation 受 mongomock 限制仍為 skip，部署後請開日結報表確認。
+
 ## 2026-11-09 多螢幕尺寸檢查（`[U17]` 標記）
 
 以 Chromium 截圖並自動偵測水平溢出：320×568、360×740、768×1024（平板直向）、844×390（手機橫向，含後台）、1180×820（平板橫向）、1920×1080、2560×1440，共 23 頁。

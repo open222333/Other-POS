@@ -10,11 +10,12 @@ from bson import ObjectId
 from src.mongo import get_db
 # [REFACTOR] 狀態集合與 terminal state guard 遷移至 src/constants.py 統一管理
 from src.constants import DeliveryOrderStatus
+from src.timeutil import local_today_str
 import random, string
 
 
 def _gen_order_no(platform: str) -> str:
-    d    = datetime.utcnow().strftime('%Y%m%d')
+    d    = local_today_str()   # 台灣日期
     rand = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
     prefix = {'ubereats': 'UBE', 'foodpanda': 'FP'}.get(platform, 'DEL')
     return f'{prefix}-{d}-{rand}'

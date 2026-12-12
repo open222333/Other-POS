@@ -8,6 +8,7 @@ from bson import ObjectId
 from src.mongo import get_db
 # [REFACTOR] 狀態集合與標籤遷移至 src/constants.py 統一管理，此處保留別名維持既有 import 相容
 from src.constants import CustomerOrderStatus
+from src.timeutil import local_today_str
 
 
 ORDER_STATUS = CustomerOrderStatus.ALL
@@ -53,7 +54,7 @@ class CustomerOrder:
         items: [{item_id, item_name, qty, price, customizations, note}]
         """
         now = datetime.utcnow()
-        today_str = now.strftime('%Y%m%d')
+        today_str = local_today_str()   # 營業日以台灣日期計（UTC 會讓 08:00 前的單算到前一天）
         counter = get_db()['counters'].find_one_and_update(
             {'_id': f'cust_order_{today_str}'},
             {'$inc': {'seq': 1}},
@@ -142,7 +143,7 @@ class CustomerOrder:
     @classmethod
     def find_by_table(cls, table_no: str) -> list:
         """取得此桌今日所有訂單（顧客 SSE 用，先進先出）"""
-        today = datetime.utcnow().strftime('%Y%m%d')
+        today = local_today_str()
         docs = cls._col().find(
             {'table_no': table_no, 'order_date': today}
         ).sort('created_at', 1)
@@ -151,7 +152,7 @@ class CustomerOrder:
     # ── 統計 ──────────────────────────────────────
     @classmethod
     def today_stats(cls, store_filter: dict = None) -> dict:
-        today = datetime.utcnow().strftime('%Y%m%d')
+        today = local_today_str()
         match = dict(store_filter or {})
         match['order_date'] = today
         pipeline = [

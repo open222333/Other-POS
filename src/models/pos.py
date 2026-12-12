@@ -4,7 +4,7 @@ from bson.errors import InvalidId
 from src.mongo import get_db
 # [REFACTOR] 狀態字串改由 src/constants.py 統一管理
 from src.constants import PosOrderStatus
-import random, string
+from src.timeutil import local_today_str, TZ_NAME
 
 
 def _to_object_id(value, field_name: str):
@@ -22,9 +22,15 @@ def _to_object_id(value, field_name: str):
 
 
 def _gen_order_no() -> str:
-    d = datetime.utcnow().strftime('%Y%m%d')
-    rand = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
-    return f'POS-{d}-{rand}'
+    """POS-YYYYMMDD-NNNN：台灣日期＋當日連號（counters 原子遞增，不會重複，利於對帳）"""
+    d = local_today_str()
+    counter = get_db()['counters'].find_one_and_update(
+        {'_id': f'pos_order_{d}'},
+        {'$inc': {'seq': 1}},
+        upsert=True,
+        return_document=True,
+    )
+    return f"POS-{d}-{counter['seq']:04d}"
 
 
 def _fmt(doc) -> dict:
@@ -127,14 +133,17 @@ class PosOrder:
         pipeline = [
             {'$match': match},
             {'$group': {
+                # 以台灣時間分日（created_at 存 UTC）
                 '_id': {'$dateToString': {'format': fmt, 'date': '$created_at',
-                                          'onNull': ''}},
+                                          'timezone': TZ_NAME, 'onNull': ''}},
                 'orders':   {'$sum': 1},
                 'amount':   {'$sum': {'$ifNull': ['$total_amount', 0]}},
                 'discount': {'$sum': {'$ifNull': ['$discount', 0]}},
+                # 現金收入＝收現金額－找零（cash_amount 是顧客遞出的金額，含找零）
                 'cash':     {'$sum': {'$cond': [
                     {'$in': ['$payment_type', ['cash', 'mixed']]},
-                    {'$ifNull': ['$cash_amount', 0]}, 0]}},
+                    {'$subtract': [{'$ifNull': ['$cash_amount', 0]},
+                                   {'$ifNull': ['$change_amount', 0]}]}, 0]}},
                 'card':     {'$sum': {'$cond': [
                     {'$in': ['$payment_type', ['card', 'mixed']]},
                     {'$ifNull': ['$card_amount', 0]}, 0]}},

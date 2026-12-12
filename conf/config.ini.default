@@ -36,22 +36,6 @@ MONGO_URI=mongodb://localhost:27017
 ; MongoDB 資料庫名稱 (WMS 使用 wms)
 MONGO_DB=wms
 
-[MYSQL]
-; MySQL 主機 預設 localhost
-MYSQL_HOST=localhost
-
-; MySQL 埠號 預設 3306
-; MYSQL_PORT=3306
-
-; MySQL 使用者 預設 root
-MYSQL_USER=root
-
-; MySQL 密碼
-MYSQL_PASSWORD=
-
-; MySQL 資料庫名稱 預設 flask_app
-MYSQL_DB=flask_app
-
 [REDIS]
 ; Redis 主機 預設 localhost
 REDIS_HOST=localhost

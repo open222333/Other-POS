@@ -154,7 +154,10 @@ async function submitOrder() {
       item_name:      r.item.name,
       qty:            r.qty,
       price:          rowPrice(r),
+      // 價格僅供顯示；後端會依菜單重新計價（group_id／choice_id 供後端比對選項）
       customizations: r.selections.map(s => ({
+        group_id:    s.group_id,
+        choice_id:   s.choice_id,
         group_name:  s.group_name,
         choice_name: s.choice_name,
         extra_price: s.extra_price,

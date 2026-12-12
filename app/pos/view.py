@@ -31,6 +31,7 @@ from src.schemas.domain import PosCheckout
 from src.permissions import require_role, get_store_filter
 # [REFACTOR] 狀態字串改由 src/constants.py 統一管理
 from src.constants import PosOrderStatus
+from src.timeutil import local_today_str, local_to_utc, local_date_range_to_utc
 # [REFACTOR] 結帳/退款業務邏輯（含 LINE Pay / 全支付 provider 工廠 _get_linepay/_get_zpay）
 #            移至 src/services/pos_service.py，view 僅負責 request 解析與 jsonify
 from src.services.pos_service import PosService
@@ -128,8 +129,8 @@ def list_sales():
         return jsonify({'success': False, 'message': 'limit 必須為整數'}), 400
 
     try:
-        date_from = datetime.strptime(date_from_str, '%Y-%m-%d') if date_from_str else None
-        date_to   = datetime.strptime(date_to_str + ' 23:59:59', '%Y-%m-%d %H:%M:%S') if date_to_str else None
+        # 篩選日期為台灣日期，換成 UTC 區間查詢（DB 存 UTC）
+        date_from, date_to = local_date_range_to_utc(date_from_str, date_to_str)
     except ValueError:
         return jsonify({'success': False, 'message': '日期格式錯誤，請使用 YYYY-MM-DD'}), 400
 
@@ -172,8 +173,8 @@ def export_sales():
     source        = request.args.get('source',     '')
 
     try:
-        date_from = datetime.strptime(date_from_str, '%Y-%m-%d') if date_from_str else None
-        date_to   = datetime.strptime(date_to_str + ' 23:59:59', '%Y-%m-%d %H:%M:%S') if date_to_str else None
+        # 篩選日期為台灣日期，換成 UTC 區間查詢（DB 存 UTC）
+        date_from, date_to = local_date_range_to_utc(date_from_str, date_to_str)
     except ValueError:
         return jsonify({'success': False, 'message': '日期格式錯誤，請使用 YYYY-MM-DD'}), 400
 
@@ -606,12 +607,14 @@ def sales_summary():
         elif period == 'year' and request.args.get('year'):
             ref = datetime(int(request.args.get('year')), 1, 1)
         else:
-            date_str = request.args.get('date', datetime.utcnow().strftime('%Y-%m-%d'))
+            date_str = request.args.get('date', local_today_str('%Y-%m-%d'))
             ref      = datetime.strptime(date_str, '%Y-%m-%d')
     except (ValueError, TypeError):
         return jsonify({'success': False, 'message': '日期格式錯誤'}), 400
 
-    date_from, date_to = _period_range(period, ref)
+    # 期間以台灣日期計算，查詢時換成 UTC（DB 存 UTC）
+    local_from, local_to = _period_range(period, ref)
+    date_from, date_to = local_to_utc(local_from), local_to_utc(local_to)
 
     # ── 查詢統計 ──────────────────────────────────
     # [OPT] 改用 MongoDB aggregation（PosOrder.summary），不再撈全部訂單做 Python groupby
@@ -622,8 +625,8 @@ def sales_summary():
 
     summary = {
         'period':         period,
-        'date_from':      date_from.strftime('%Y-%m-%d'),
-        'date_to':        date_to.strftime('%Y-%m-%d'),
+        'date_from':      local_from.strftime('%Y-%m-%d'),
+        'date_to':        local_to.strftime('%Y-%m-%d'),
         'total_orders':   stats['total_orders'],
         'total_amount':   stats['total_amount'],
         'total_discount': stats['total_discount'],

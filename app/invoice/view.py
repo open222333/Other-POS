@@ -14,7 +14,6 @@
   DELETE /store/<sid>/terminals/<tid>   刪除機台
 """
 import logging
-from datetime import datetime
 
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
@@ -28,6 +27,7 @@ from src.permissions import (require_role, require_hq, get_store_filter, store_a
 from pymongo.errors import DuplicateKeyError
 # [REFACTOR] 狀態字串改由 src/constants.py 統一管理
 from src.constants import InvoiceStatus, PosOrderStatus
+from src.timeutil import local_date_range_to_utc
 
 logger     = logging.getLogger(__name__)
 app_invoice = Blueprint('app_invoice', __name__)
@@ -654,11 +654,12 @@ def list_invoices():
     status        = request.args.get('status', '')
     date_from_str = request.args.get('date_from', '')
     date_to_str   = request.args.get('date_to',   '')
-    limit         = max(1, min(int(request.args.get('limit', 100)), 500))   # limit=0 在 pymongo 代表不限筆數，需擋下
-
-    date_from = datetime.strptime(date_from_str, '%Y-%m-%d') if date_from_str else None
-    date_to   = datetime.strptime(date_to_str + ' 23:59:59', '%Y-%m-%d %H:%M:%S') \
-                if date_to_str else None
+    try:
+        limit = max(1, min(int(request.args.get('limit', 100)), 500))   # limit=0 在 pymongo 代表不限筆數，需擋下
+        # 篩選日期為台灣日期，換成 UTC 區間查詢（DB 存 UTC）
+        date_from, date_to = local_date_range_to_utc(date_from_str, date_to_str)
+    except ValueError:
+        return jsonify({'success': False, 'message': '參數格式錯誤（日期請用 YYYY-MM-DD）'}), 400
 
     data = Invoice.find_all(
         status=status or None,

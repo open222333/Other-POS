@@ -50,13 +50,6 @@ JWT_REFRESH_TOKEN_EXPIRES_DAYS  = int(environ.get('JWT_REFRESH_TOKEN_EXPIRES_DAY
 MONGO_URI = config.get('MONGO', 'MONGO_URI', fallback='mongodb://localhost:27017')
 MONGO_DB = config.get('MONGO', 'MONGO_DB', fallback='flask_app')
 
-# MySQL 連線參數
-MYSQL_HOST = config.get('MYSQL', 'MYSQL_HOST', fallback='localhost')
-MYSQL_PORT = config.getint('MYSQL', 'MYSQL_PORT', fallback=3306)
-MYSQL_USER = config.get('MYSQL', 'MYSQL_USER', fallback='root')
-MYSQL_PASSWORD = config.get('MYSQL', 'MYSQL_PASSWORD', fallback='')
-MYSQL_DB = config.get('MYSQL', 'MYSQL_DB', fallback='flask_app')
-
 # 外送平台設定（可由環境變數覆寫）
 UBEREATS_CLIENT_ID      = config.get('UBEREATS', 'CLIENT_ID',      fallback='')
 UBEREATS_CLIENT_SECRET  = config.get('UBEREATS', 'CLIENT_SECRET',  fallback='')

@@ -35,9 +35,13 @@ class TestCustomerOrderValidation:
         assert r.get_json()['success'] is False
 
     def test_valid_order_still_works(self, client):
+        from tests.unit.helpers import create_menu
+        from src.models.menu import Menu
+        mid = create_menu()
+        item = Menu.add_item(mid, {'name': 'A', 'price': 50})
         r = client.post('/customer-order/', json={
-            'table_no': 'T1',
-            'items': [{'item_name': 'A', 'qty': 1, 'price': 50}],
+            'table_no': 'T1', 'menu_id': mid,
+            'items': [{'item_id': item['_id'], 'item_name': 'A', 'qty': 1, 'price': 50}],
         })
         assert r.status_code in (200, 201)
 
