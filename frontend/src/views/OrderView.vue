@@ -23,10 +23,14 @@ const resolvedTable  = ref('')
 // 同桌共用 session token（Redis-backed，存 localStorage 供頁面重整後恢復）
 const sessionToken   = ref(localStorage.getItem('order_session_token') || '')
 
-// SSE：顧客點餐即時推播
+// 本桌訂單：每 5 秒輪詢 /customer-order/my-orders（原 SSE 長連線會佔住伺服器執行緒）
 const myOrders      = ref<any[]>([])
 const sessionClosed = ref(false)
-let   sseConn: EventSource | null = null
+const POLL_MS = 5000
+let pollTimer:   ReturnType<typeof setTimeout> | null = null
+let pollToken    = ''
+let pollVersion  = ''
+let pollSeenOpen = false   // 這個 token 曾經有效過：之後回 closed 才是「結帳／關桌」，否則只是過期的舊 token
 
 // ── 登入 ──────────────────────────────────────────
 const loginForm    = reactive({ username: '', password: '' })
@@ -53,22 +57,54 @@ function handleLogout() {
   menuData.value = null
 }
 
-// ── 顧客 SSE ──────────────────────────────────────
-function connectCustomerSSE(token: string) {
-  if (sseConn) { sseConn.close(); sseConn = null }
-  sseConn = new EventSource(`/customer-order/customer-stream?token=${encodeURIComponent(token)}`)
-  sseConn.addEventListener('order_update', (e: MessageEvent) => {
-    try {
-      const d = JSON.parse(e.data)
-      if (Array.isArray(d.orders)) myOrders.value = d.orders
-    } catch {}
-  })
-  sseConn.addEventListener('session_closed', () => {
-    sessionClosed.value = true
-    localStorage.removeItem('order_session_token')
-    sessionToken.value = ''
-    if (sseConn) { sseConn.close(); sseConn = null }
-  })
+// ── 本桌訂單輪詢 ──────────────────────────────────
+function stopOrderPolling() {
+  if (pollTimer) { clearTimeout(pollTimer); pollTimer = null }
+  pollToken = ''
+}
+
+function endSession() {
+  stopOrderPolling()
+  sessionClosed.value = true
+  localStorage.removeItem('order_session_token')
+  sessionToken.value = ''
+}
+
+async function pollOrders() {
+  if (pollTimer) { clearTimeout(pollTimer); pollTimer = null }
+  const token = pollToken
+  if (!token) return
+  if (document.visibilityState === 'hidden') return   // 螢幕關閉／切到背景時暫停，回到前景再查
+  try {
+    const params = new URLSearchParams({ token, v: pollVersion, _ts: String(Date.now()) })
+    const res = await http.get(`/customer-order/my-orders?${params}`)
+    if (token !== pollToken) return                    // 期間已換桌或停止
+    const d = res.data || {}
+    if (d.closed) {
+      if (pollSeenOpen) endSession()
+      else { stopOrderPolling(); localStorage.removeItem('order_session_token') }   // 過期的舊 token，不顯示結束畫面
+      return
+    }
+    pollSeenOpen = true
+    if (!d.unchanged && Array.isArray(d.orders)) myOrders.value = d.orders
+    if (d.version) pollVersion = d.version
+  } catch {
+    // 網路暫時失敗：下一輪再試
+  }
+  if (token === pollToken) pollTimer = setTimeout(pollOrders, POLL_MS)
+}
+
+function startOrderPolling(token: string) {
+  if (token === pollToken && pollTimer) return
+  stopOrderPolling()
+  pollToken    = token
+  pollVersion  = ''
+  pollSeenOpen = false
+  pollOrders()
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible' && pollToken) pollOrders()
 }
 
 // ── 菜單 ──────────────────────────────────────────
@@ -112,7 +148,7 @@ async function loadMenu() {
     if (res.data.session_token) {
       sessionToken.value = res.data.session_token
       localStorage.setItem('order_session_token', res.data.session_token)
-      connectCustomerSSE(res.data.session_token)
+      startOrderPolling(res.data.session_token)
     }
   } catch (e: any) {
     errorMsg.value = e?.response?.data?.message || '網路錯誤，請重新整理'
@@ -174,6 +210,7 @@ async function submitOrder() {
     orderNo.value      = res.data.order_no || '—'
     showSuccess.value  = true
     showCartDrawer.value = false
+    if (pollToken) pollOrders()   // 送出後立刻更新「我的訂單」，不等下一輪
   } catch (e: any) {
     appAlert(e?.response?.data?.message || '送出失敗，請重試')
   } finally {
@@ -205,15 +242,17 @@ function applyBodyStyle() {
 onMounted(async () => {
   if (auth.isLoggedIn && !auth.username) await auth.fetchMe()
   if (auth.isLoggedIn || tableFromUrl.value || qrToken.value) await loadMenu()
-  // loadMenu 會連 SSE；若 sessionToken 已存在（頁面重整）且 SSE 尚未連接，補連
-  if (sessionToken.value && !sseConn) connectCustomerSSE(sessionToken.value)
+  // loadMenu 會開始輪詢；若 sessionToken 已存在（頁面重整）且尚未開始，補上
+  if (sessionToken.value && !pollToken) startOrderPolling(sessionToken.value)
+  document.addEventListener('visibilitychange', onVisibilityChange)
   applyBodyStyle()
   window.addEventListener('resize', applyBodyStyle)
 })
 onUnmounted(() => {
   document.body.style.overflow = ''
   window.removeEventListener('resize', applyBodyStyle)
-  if (sseConn) { sseConn.close(); sseConn = null }
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  stopOrderPolling()
 })
 </script>
 
@@ -365,7 +404,7 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <!-- 訂單狀態（SSE 即時更新） -->
+        <!-- 訂單狀態（每 5 秒更新） -->
         <MyOrdersList :orders="myOrders" />
       </div><!-- /panel-cart -->
 
@@ -401,7 +440,7 @@ onUnmounted(() => {
       <i v-else class="bi bi-check-circle me-1"></i>送出訂單
     </button>
 
-    <!-- 訂單狀態（SSE 即時更新） -->
+    <!-- 訂單狀態（每 5 秒更新） -->
     <MyOrdersList :orders="myOrders" class="mt-3" />
   </OrderBottomSheet>
 

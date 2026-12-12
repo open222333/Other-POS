@@ -111,8 +111,8 @@ defineExpose({ open })
               <div class="col-md-6">
                 <label class="form-label fw-semibold">分類</label>
                 <input v-model="itemForm.category" type="text" class="form-control"
-                       :list="`cat-list-${selectedMenuId}`" placeholder="選擇或輸入分類" />
-                <datalist :id="`cat-list-${selectedMenuId}`">
+                       :list="`cat-list-${menuId}`" placeholder="選擇或輸入分類" />
+                <datalist :id="`cat-list-${menuId}`">
                   <option v-for="c in menu?.categories" :key="c._id" :value="c.name" />
                 </datalist>
               </div>
@@ -146,7 +146,7 @@ defineExpose({ open })
                 </div>
                 <div class="form-text">勾選後，POS 點此品項時會彈出選項讓顧客選擇。</div>
               </div>
-              <div class="col-12" v-else-if="selectedMenuId">
+              <div class="col-12" v-else-if="menuId">
                 <div class="text-muted small fst-italic">
                   <i class="bi bi-info-circle me-1"></i>此菜單尚無客製化選項組，可至「客製化」tab 新增。
                 </div>

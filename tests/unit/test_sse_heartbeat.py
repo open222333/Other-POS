@@ -55,16 +55,6 @@ def test_kitchen_stream_sends_heartbeat_when_idle(client, fake_time):
     assert 15 <= fake_time.now - 1000.0 <= 18
 
 
-def test_customer_stream_sends_heartbeat_when_idle(client, fake_time, monkeypatch):
-    monkeypatch.setattr(cov.TableSession, 'get_by_token',
-                        classmethod(lambda cls, t: {'table_no': 'T1'}))
-    monkeypatch.setattr(cov.TableSession, 'is_closed', classmethod(lambda cls, t: False))
-    resp = client.get('/customer-order/customer-stream?token=x', buffered=False)
-    chunks = _chunks(resp, 2)
-    assert chunks[0].startswith('event: order_update')
-    assert chunks[1] == ': ping\n\n'
-
-
 def test_kitchen_stream_filters_by_ticket_store(client, fake_time):
     sa, sb = create_store(), create_store()
     CustomerOrder.create('A1', [], 10, store_id=sa)

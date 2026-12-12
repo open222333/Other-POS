@@ -112,8 +112,8 @@
 | GET | `/customer-order/<oid>` | 管理：取得單一訂單 | JWT |
 | PUT/PATCH | `/customer-order/<oid>/status` | 管理：更新訂單狀態（complete 自動產生 POS 單並關閉桌次） | admin/operator |
 | GET | `/customer-order/session` | 公開：驗證 session token，回傳桌號資訊 | 無 |
-| GET | `/customer-order/customer-stream` | SSE：顧客追蹤訂單狀態 | 無（session token） |
-| DELETE | `/customer-order/session/<table_no>` | 管理：手動關閉桌次（觸發 SSE session_closed） | admin/operator |
+| GET | `/customer-order/my-orders` | 顧客查本桌今日訂單（`?token=SESSION&v=上次 version`；前端每 5 秒輪詢；資料未變回 `unchanged`；桌況結束回 `closed: true`，一律 200）。2026-12-13 取代 SSE `/customer-stream` | 無（session token） |
+| DELETE | `/customer-order/session/<table_no>` | 管理：手動關閉桌次（顧客頁下次輪詢顯示結束畫面） | admin/operator |
 | GET | `/customer-order/tokens` | 管理：取得所有桌號 QR token + session 狀態 | admin |
 | POST | `/customer-order/tokens/refresh` | 管理：重新產生所有桌號 token | admin |
 | PUT | `/customer-order/tokens/tables` | 管理：新增/修改/刪除/停用桌號 | admin |

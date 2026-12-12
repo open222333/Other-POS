@@ -52,7 +52,7 @@ router.afterEach((to) => {
   document.body.style.removeProperty('overflow')
   document.body.style.removeProperty('padding-right')
 
-  const pageTitle = to.matched.map(r => r.meta?.title).filter(Boolean).at(-1) as string | undefined
+  const pageTitle = to.matched.map(r => r.meta?.title).filter(Boolean).slice(-1)[0] as string | undefined   // 不用 .at()：舊版 iOS Safari 不支援
   document.title = pageTitle ? `${pageTitle} — ${APP}` : APP
 })
 

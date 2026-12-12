@@ -4,7 +4,7 @@ import { ref, computed } from 'vue'
 import http from '@/api'
 import { useToastStore } from '@/stores/toast'
 import { ROLE_COLOR } from '@/utils/format'
-import type { User, UserTemplate } from '@/types'
+import type { Role, User, UserTemplate } from '@/types'
 import { CONFIGURABLE_PAGES } from '@/config/nav'
 import { useFieldErrors } from '@/composables/useFieldErrors'
 import { appConfirm } from '@/composables/useConfirm'
@@ -42,7 +42,7 @@ const showTplModal = ref(false)
 const tplForm = ref({
   _id:           '',
   name:          '',
-  role:          'operator' as 'admin' | 'operator' | 'viewer',
+  role:          'operator' as Role,
   description:   '',
   is_system:     false,
   pages_enabled: {} as Record<string, boolean>,
@@ -61,10 +61,10 @@ function openTplModal(t?: UserTemplate) {
       pages_enabled: { ...(t.pages_enabled || {}) },
     }
   } else {
-    const defaultRole = 'operator'
+    const defaultRole: Role = 'operator'
     const pages: Record<string, boolean> = {}
     CONFIGURABLE_PAGES.forEach(p => {
-      pages[p.key] = p.system ? defaultRole === 'admin' : true
+      pages[p.key] = !p.system   // 新模板預設角色為 operator：系統頁預設關閉、其餘開啟（行為同原寫法）
     })
     tplForm.value = {
       _id:           '',

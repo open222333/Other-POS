@@ -7,7 +7,7 @@
 
 ## 模組一覽
 
-後端 Blueprint（各端點詳見 `docs/API.md`）：`/auth` 認證、`/store` 分店、`/user` 使用者/範本、`/menu` 菜單、`/analytics` 營業概況、`/pos` 收銀、`/customer-order` 顧客點單（SSE）、`/delivery` 外送平台（UberEats/foodpanda webhook）、`/invoice` 電子發票（ECPay）、`/log` 操作紀錄、`/settings` 系統設定。`/docs/` 為使用手冊（`app/templates/docs`，仍是 WMS 版內容，待改寫）。
+後端 Blueprint（各端點詳見 `docs/API.md`）：`/auth` 認證、`/store` 分店、`/user` 使用者/範本、`/menu` 菜單、`/analytics` 營業概況、`/pos` 收銀、`/customer-order` 顧客點單（廚房 SSE、顧客頁輪詢）、`/delivery` 外送平台（UberEats/foodpanda webhook）、`/invoice` 電子發票（ECPay）、`/log` 操作紀錄、`/settings` 系統設定。`/docs/` 為使用手冊（`app/templates/docs`，仍是 WMS 版內容，待改寫）。
 
 前端全部是 `frontend/` 的 Vue SPA：`/login`、`/admin/*`、`/pos`、`/order`、`/kitchen`（Flask 不再渲染頁面模板）。
 

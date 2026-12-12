@@ -83,17 +83,19 @@ docker compose up -d nginx
 
 | 進入方式 | 行為 |
 |---------|------|
-| `/order?t=TOKEN` | 驗證 QR Token → 後端建立 / 取回桌號 TableSession → 回傳 `session_token` → 自動載入菜單並建立 SSE 連線 |
+| `/order?t=TOKEN` | 驗證 QR Token → 後端建立 / 取回桌號 TableSession → 回傳 `session_token` → 自動載入菜單並開始每 5 秒查詢本桌訂單 |
 | `/order?table=桌號` | 舊式 URL 相容，直接顯示點餐頁 |
 | `/order`（無參數） | 顯示空白頁，不載入任何內容 |
 
-**Session 生命週期**：`session_token` 存於 `localStorage`，重整頁面後自動恢復 SSE 連線。訂單狀態變為 `completed` 或 `cancelled` 時，後端關閉 Session，SSE 推播 `session_closed` 事件，頁面顯示「感謝光臨」全螢幕提示。完成訂單後再次掃碼時，後端 `TableSession.get_or_create()` 建立新 Session 的同時自動清除舊的關閉旗標（`table_session_closed:{table_no}`），避免 5 分鐘旗標殘留導致新連線立即觸發 `session_closed`。
+**Session 生命週期**：`session_token` 存於 `localStorage`，重整頁面後自動恢復輪詢。訂單狀態變為 `completed` 或 `cancelled` 時，後端關閉 Session，下次輪詢得到 `closed: true`，頁面顯示「感謝光臨」全螢幕提示。完成訂單後再次掃碼時，後端 `TableSession.get_or_create()` 建立新 Session 的同時自動清除舊的關閉旗標（`table_session_closed:{table_no}`），避免 5 分鐘旗標殘留。
 
 **快取防護**：`loadMenu()` 每次呼叫 `GET /customer-order/menu` 時附加 `_ts=Date.now()` 時間戳，確保每次掃碼都產生不同 URL、不被瀏覽器快取。後端亦對此端點回應設定 `Cache-Control: no-store`，防止 iOS Safari 等瀏覽器快取舊 `session_token` 導致短時間重複掃碼時取得過期 Session。
 
-**即時更新（SSE）**：`GET /customer-order/customer-stream?token=<session_token>` 長連線；推播事件：
-- `order_update`：訂單狀態變更，刷新我的訂單列表
-- `session_closed`：Session 已關閉，切換至結束畫面
+**訂單狀態更新（輪詢）**：每 5 秒呼叫 `GET /customer-order/my-orders?token=<session_token>&v=<version>`（2026-12-13 起取代 SSE 長連線，避免每支手機佔住一條伺服器執行緒）：
+- 回 `unchanged: true`：沒變化，不更新畫面
+- 回 `orders`：刷新我的訂單列表，記下新的 `version`
+- 回 `closed: true`：這個 token 曾有效 → 切換至結束畫面；從未有效（過期的舊 token）→ 只停止輪詢
+- 頁面在背景（`visibilitychange` hidden）時暫停，回到前景立即查一次；送出訂單後也立即查一次
 
 ## 後台表單草稿保留
 
@@ -106,7 +108,7 @@ docker compose up -d nginx
 | 欄位 / 功能 | 說明 |
 |------|------|
 | **桌況 Session** 欄 | 顯示各桌目前是否有活躍 Session（顧客正在使用點餐頁），以及 Session 到期時間 |
-| **結束 session** 按鈕 | 管理員可手動強制關閉指定桌的 Session，顧客端 SSE 即時收到 `session_closed` 事件並顯示「感謝光臨」提示（用於顧客離席但未結帳時） |
+| **結束 session** 按鈕 | 管理員可手動強制關閉指定桌的 Session，顧客頁下次輪詢（5 秒內）顯示「感謝光臨」提示（用於顧客離席但未結帳時） |
 | 標題列統計 | 顯示「N 桌活躍中」綠色計數，一目了然全場使用狀況 |
 | **自動刷新** | Session 狀態每 30 秒自動從後端拉取（僅更新 sessionMap，不重產 QR Code） |
 | **手動刷新按鈕** | 標題列「Session 狀態」按鈕，可立即刷新各桌 Session 活躍狀態 |

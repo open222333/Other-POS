@@ -9,7 +9,7 @@
 - **POS 收銀**：觸控友善 UI（PWA 橫向鎖定）；依登入帳號的店家自動帶入該店菜單（總部帳號可切換店家，同店多份菜單時可切換菜單）；現金/刷卡/LINE Pay/全支付/混合付款、計算機數字鍵盤（面額快鍵、+/− 模式、符合金額）、找零、印收據、退款；點擊品項以預設客製化選項加入購物車；點擊購物車品項可改客製化選項、點數量用數字鍵盤輸入
 - **銷售記錄 / 報表**：查詢、篩選、CSV 匯出 / 歷史資料匯入；日 / 週 / 月 / 年多期間統計、付款方式分析
 - **菜單管理**：菜單 / 分類 / 品項 CRUD、客製化選項組（single / multiple）、品項批次設定選項、JSON 匯出 / 匯入
-- **顧客點餐頁**：時效 Token QR Code（`/order/?t=TOKEN`）自動帶入桌號，免登入；同桌多裝置共用 Session（Redis）；SSE 即時推播訂單狀態；店家將訂單標為「完成」時自動建立銷售紀錄
+- **顧客點餐頁**：時效 Token QR Code（`/order/?t=TOKEN`）自動帶入桌號，免登入；同桌多裝置共用 Session（Redis）；每 5 秒更新訂單狀態（輪詢，不佔長連線）；店家將訂單標為「完成」時自動建立銷售紀錄
 - **QR 碼管理**：桌號識別碼 + 輪替安全 Token；Token TTL、手動刷新、啟用/停用、Session 活躍狀態與強制結束
 - **廚房看板**：即時顯示待處理 / 處理中訂單（SSE），顯示已等待時間
 - **外送平台**：UberEats（OAuth2）與 foodpanda（API Key）— Webhook 推播 + 主動拉取 + 菜單同步；訂單依平台店家代號自動歸屬分店；接單時建立銷售紀錄、取消時作廢；平台品項可對應到菜單品項（只用於統一品名），另有名稱式對應模板
@@ -46,7 +46,7 @@
   ```
 - **api（Flask/gunicorn）記憶體**：`docker-compose.api.yml` 已設記憶體上限（預設 `512m`，保底 `128m`），可在 `.env` 用 `API_MEM_LIMIT` / `API_MEM_RESERVATION` 調整；超過上限容器會被 OOM kill 後自動重啟。
   - **程序數是最大的記憶體開關**：每個 gunicorn worker 程序約 80MB，執行緒共用程序記憶體。`gunicorn.py` 預設 `workers = max(2, CPU+1)`、`threads = 4`（1 vCPU = 2 程序 × 4 執行緒 = 8 併發）。實測 1 vCPU 情境由舊預設 3×2 改為 2×4 後，RSS 合計 290MB → 221MB，併發數反而 6 → 8。
-  - **SSE 長連線佔用執行緒**：廚房看板、顧客點餐頁每條連線佔一個執行緒，總併發 = `WORKERS × THREADS`。同時在線裝置多時優先調高 `THREADS`（幾乎不增加記憶體），而不是 `WORKERS`。
+  - **SSE 長連線佔用執行緒**：廚房看板每條連線佔一個執行緒（顧客點餐頁已改輪詢，不佔），總併發 = `WORKERS × THREADS`。同時在線裝置多時優先調高 `THREADS`（幾乎不增加記憶體），而不是 `WORKERS`。
   - **定期回收 worker**：預設每處理 1000 個請求（±100 隨機）優雅重啟該 worker，釋放長時間執行累積的記憶體碎片；被回收的 worker 上的 SSE 連線會斷線並由前端自動重連。可用 `MAX_REQUESTS=0` 停用。
   - 以上皆可用 `conf/config.ini` 的 `[GUNICORN]` 區段（`WORKERS` / `THREADS` / `MAX_REQUESTS` / `MAX_REQUESTS_JITTER`）或環境變數 `GUNICORN_*` 覆寫；調高 `WORKERS` 時記得同步調高 `API_MEM_LIMIT`。
 - **MongoDB WiredTiger 快取**：容器記憶體上限 1g 時，MongoDB 7 會依 cgroup 上限自動把快取設為最小值 256MB，不需另外調整；若調高 `limits.memory`，快取會跟著放大（約為 (上限 − 1GB) × 50%）。
@@ -1272,8 +1272,8 @@ curl -X POST http://127.0.0.1/delivery/menu/sync/foodpanda \
 | GET | `/customer-order/menu` | 不需要 | 取得點餐用菜單；帶 `?t=TOKEN` 時驗證 QR Token，建立（或取回）桌號共享 Session，回傳 `session_token`（Redis TableSession）並自動帶入桌號，同時觸發 Token 懶觸發刷新 |
 | POST | `/customer-order/` | 不需要 | 建立訂單；Body 帶 `session_token` 以驗證桌號 Session；Session 無效回傳 401 |
 | GET | `/customer-order/session` | 不需要 | 顧客驗證 Session Token（`?token=TOKEN`），回傳桌號與標籤資訊；Token 無效回傳 401 |
-| GET | `/customer-order/customer-stream` | 不需要 | SSE 即時串流（`?token=TOKEN`）；推播 `order_update`（訂單狀態更新）與 `session_closed`（Session 關閉，顯示「感謝光臨」）事件 |
-| DELETE | `/customer-order/session/<table_no>` | operator+ | 管理員手動關閉指定桌號 Session（強制觸發 SSE `session_closed` 推播） |
+| GET | `/customer-order/my-orders` | 不需要 | 本桌今日訂單（`?token=TOKEN&v=VERSION`），前端每 5 秒輪詢；`closed: true` 時顯示「感謝光臨」 |
+| DELETE | `/customer-order/session/<table_no>` | operator+ | 管理員手動關閉指定桌號 Session（顧客頁下次輪詢顯示結束畫面） |
 | GET | `/customer-order/` | 需要 | 查詢訂單列表（可篩選 `status`、`date`） |
 | GET | `/customer-order/active` | 需要 | 廚房用：取得待處理 + 處理中訂單（先進先出） |
 | GET | `/customer-order/stats` | 需要 | 今日各狀態訂單數量與金額 |
@@ -1312,7 +1312,7 @@ curl -X POST http://127.0.0.1/customer-order/ \
 
 **訂單狀態流程**：`pending（待處理）→ processing（處理中）→ completed（已完成）| cancelled（已取消）`
 
-> 訂單狀態變為 `completed` 或 `cancelled` 時，系統自動關閉對應桌號的 TableSession 並透過 SSE 推播 `session_closed` 事件，顧客頁面顯示「感謝光臨」畫面。
+> 訂單狀態變為 `completed` 或 `cancelled` 時，系統自動關閉對應桌號的 TableSession，顧客頁下次輪詢 `/my-orders` 得到 `closed: true`，顯示「感謝光臨」畫面（此行為待釐清，見 `docs/POS_STANDALONE_PLAN.md` Q12）。
 
 ---
 
@@ -1592,7 +1592,7 @@ from src.permissions import require_role
 | MongoDB 索引 | `create_app()` 啟動時自動建立複合索引；索引建立失敗僅記錄 error log，不中斷啟動 |
 | Redis | 用於登入速率限制；僅內網時無需設密碼；`swallow_errors=True` 確保 Redis 斷線時靜默放行，不影響正常登入 |
 | `__guest__` 帳號 | 啟動時自動建立，`locked=True` 防止誤刪；為系統保留帳號，不提供正常登入能力 |
-| TableSession | 顧客點餐 Session 存於 Redis（非 MongoDB）；桌號共享，同桌多支裝置使用同一 Token；結帳 / 取消後自動刪除並設置 5 分鐘關閉旗標供 SSE 推播 |
+| TableSession | 顧客點餐 Session 存於 Redis（非 MongoDB）；桌號共享，同桌多支裝置使用同一 Token；結帳 / 取消後自動刪除並設置 5 分鐘關閉旗標 |
 | QR 點餐域名隔離 | 點餐域名（`order.example.com`）的 nginx 設定在 API 層封鎖所有後台路由（403），掃碼顧客無從得知後台入口 |
 
 ---

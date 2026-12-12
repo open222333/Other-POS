@@ -117,7 +117,7 @@
 
 | # | 問題 | 位置 | 說明 |
 |---|---|---|---|
-| ~~D5~~ | ~~SSE 長連線佔用請求執行緒且無心跳~~（✅ 2026-10-24 心跳完成；SSE 拆獨立服務仍待做） | `app/customer_order/view.py` `stream_orders`、`customer_stream` | 每支顧客手機、每台廚房看板固定佔一條 gthread（全站預設 2 程序 × 4 執行緒 = 8）；只在資料變動時寫出、無心跳，客人關頁後偵測不到斷線，需等該桌有變動或結帳才釋放。**數桌客人同時在線即可佔滿執行緒，後台與 POS 請求排隊卡住**。短期：每 15 秒送 `: ping` 心跳讓斷線可被偵測；長期：SSE 拆到獨立 async/gevent 服務或改 Redis pub/sub |
+| ~~D5~~ | ~~SSE 長連線佔用請求執行緒且無心跳~~（✅ 2026-10-24 心跳完成；✅ 2026-12-13 顧客點餐頁改輪詢 `/my-orders`，不再佔長連線；廚房看板仍為 SSE，台數少可接受） | `app/customer_order/view.py` `stream_orders`、`customer_stream` | 每支顧客手機、每台廚房看板固定佔一條 gthread（全站預設 2 程序 × 4 執行緒 = 8）；只在資料變動時寫出、無心跳，客人關頁後偵測不到斷線，需等該桌有變動或結帳才釋放。**數桌客人同時在線即可佔滿執行緒，後台與 POS 請求排隊卡住**。短期：每 15 秒送 `: ping` 心跳讓斷線可被偵測；長期：SSE 拆到獨立 async/gevent 服務或改 Redis pub/sub |
 | D6 | 庫位（location）只做一半 | `src/models/pos.py` 結帳扣庫與回滾、`app/inventory/view.py` adjust | 僅盤點會寫入 `location_id`，入庫/出庫/POS/外送皆忽略。扣庫只找「同商品同倉、單筆數量足夠」的任一列，庫存分散於多庫位時總量足夠仍判定不足；結帳失敗回滾的 `update_one` 未指定庫位，**可能補到其他庫位列**。建議：決定庫位是否為正式功能——是則各流程補齊並以總量判斷、回滾依實際扣減列；否則移除庫位維度 |
 | D7 | 銷售／外送單號隨機產生（🔶 2026-12-12 POS 已改連號；外送單號仍隨機） | `src/models/pos.py` `_gen_order_no`、`src/models/delivery.py` `_gen_order_no` | 「日期＋4 碼隨機」，無唯一索引、非連號，不利對帳與稽核；已有 `counters` 連號機制但僅用於出入庫與點單。建議：改用 `counters` 產生連號並加 `order_no` 唯一索引 |
 | D8 | 每店設定兩套存法 | `delivery_settings`（專屬 collection）vs `system_settings`（`invoice_settings_{store_id}` 等字串拼接 key） | 驗證、遷移、店家隔離需各寫一套。建議：每店設定統一為專屬 collection（`store_id` + 類型），全域設定才留在 `system_settings` |

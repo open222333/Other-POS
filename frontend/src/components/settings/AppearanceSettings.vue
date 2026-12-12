@@ -13,7 +13,7 @@ const themeStore = useThemeStore()
 
 const adminTheme  = ref(themeStore.themeId)
 const savingTheme = ref(false)
-const customEdit  = ref({ ...themeStore.customColors.value })
+const customEdit  = ref({ ...themeStore.customColors })   // Pinia 已解包 ref（原 .value 為 undefined，編輯器一開始是空的）
 
 watch(() => props.settings, s => {
   if (!s) return
@@ -55,7 +55,7 @@ async function saveTheme() {
       admin_dark:  themeStore.darkMode ? '1' : '0',
     }
     if (adminTheme.value === 'custom') {
-      payload.admin_custom_theme = JSON.stringify(themeStore.customColors.value)
+      payload.admin_custom_theme = JSON.stringify(themeStore.customColors)   // Pinia 已自動解包 ref，不可再加 .value（原本存成 undefined）
     }
     await http.put('/settings/', payload)
     toast.show('外觀設定已儲存', 'success')

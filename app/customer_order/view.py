@@ -4,7 +4,7 @@
 - GET  /menu              取得點單菜單（?t=QR_TOKEN），回傳共享 session_token
 - GET  /session           驗證 session token（?token=SESSION_TOKEN）
 - POST /                  顧客建立訂單（body.session_token）
-- GET  /customer-stream   SSE 即時推播訂單狀態（?token=SESSION_TOKEN）
+- GET  /my-orders         本桌今日訂單（?token=SESSION_TOKEN，前端每 5 秒輪詢）
 
 管理員操作：
 - GET  /                  查詢訂單列表（需登入）
@@ -49,9 +49,9 @@ from app.extensions import limiter
 from src.permissions import (require_role, get_store_filter, get_current_store_id,
                              store_filter_from_claims)
 
-# [D5] SSE：每 2 秒檢查資料；資料沒變時每 15 秒送一次心跳註解（': ping'）。
-# 每條 SSE 連線佔用一條 gunicorn 執行緒，原本只在資料變動時寫出，客人關頁後
-# 偵測不到斷線，執行緒要等到該桌有變動或結帳才釋放。
+# [D5] 廚房 SSE：每 2 秒檢查資料；資料沒變時每 15 秒送一次心跳註解（': ping'）。
+# 每條 SSE 連線佔用一條 gunicorn 執行緒，心跳讓斷線可被偵測、釋放執行緒。
+# 顧客點餐頁已改為輪詢 /my-orders，不再佔用長連線。
 SSE_POLL_SECONDS = 2
 SSE_HEARTBEAT_SECONDS = 15
 
@@ -567,62 +567,37 @@ def get_session():
     }})
 
 
-# ── 公開：顧客點餐 SSE ────────────────────────────
-@app_customer_order.route('/customer-stream', methods=['GET'])
-def customer_stream():
+# ── 公開：顧客查詢本桌訂單（輪詢）────────────────────
+# 原為 SSE 長連線 /customer-stream：每支客人手機固定佔一條 gunicorn 執行緒（1 vCPU 共 8 條），
+# 約 7 桌同時開著點餐頁就會讓後台與 POS 請求排隊。改為前端每 5 秒呼叫一次的短請求，
+# 執行緒用完即釋放；資料沒變時只回 {unchanged: true}，省流量。
+@app_customer_order.route('/my-orders', methods=['GET'])
+def customer_my_orders():
     """
-    SSE 推播顧客點餐頁面（?token=SESSION_TOKEN）
-    事件類型：
-      order_update   — 此桌今日訂單有變更時推送
-      session_closed — 結帳/取消/管理員關閉後推送，前端應顯示結束提示
+    公開 API：顧客查詢本桌今日訂單（?token=SESSION_TOKEN&v=上次的 version）
+    回傳：
+      {closed: true}                               — 桌況已結束（結帳／取消／管理員關閉）或 token 無效
+      {closed: false, unchanged: true, version}   — 與上次相同
+      {closed: false, orders, table_no, version}  — 有變更
+    一律回 200（不用 401，避免前端 axios 攔截器把顧客導去登入頁）
     """
     raw_token = request.args.get('token', '').strip()
     session = TableSession.get_by_token(raw_token) if raw_token else None
     if not session:
-        return jsonify({'success': False, 'message': '桌況已結束，請重新掃描 QR Code'}), 401
-
-    table_no = session['table_no']
-
-    def generate():
-        last_hash = None
-        last_write = time.monotonic()
-        while True:
-            try:
-                if TableSession.is_closed(table_no):
-                    yield 'event: session_closed\ndata: {}\n\n'
-                    break
-
-                orders = CustomerOrder.find_by_table(table_no)
-                h = hashlib.md5(
-                    json.dumps(orders, sort_keys=True, default=str).encode()
-                ).hexdigest()
-                if h != last_hash:
-                    last_hash = h
-                    last_write = time.monotonic()
-                    payload = {'orders': orders, 'table_no': table_no}
-                    yield f"event: order_update\ndata: {json.dumps(payload, default=str)}\n\n"
-                elif time.monotonic() - last_write >= SSE_HEARTBEAT_SECONDS:
-                    # [D5] 心跳：客人關掉頁面後，下次寫入失敗即結束，不再佔住執行緒到結帳
-                    last_write = time.monotonic()
-                    yield ': ping\n\n'
-
-                time.sleep(SSE_POLL_SECONDS)
-            except GeneratorExit:
-                break
-            except Exception as e:
-                logger.warning('顧客 SSE /customer-stream 推播中斷 table=%s: %s',
-                               table_no, e)  # [OPT] 補記錄，不再無聲吞例外
-                break
-
-    return Response(
-        stream_with_context(generate()),
-        content_type='text/event-stream',
-        headers={
-            'Cache-Control':    'no-cache',
-            'X-Accel-Buffering': 'no',
-            'Connection':       'keep-alive',
-        },
-    )
+        resp = jsonify({'success': True, 'closed': True})
+    else:
+        table_no = session['table_no']
+        orders = CustomerOrder.find_by_table(table_no)
+        version = hashlib.md5(
+            json.dumps(orders, sort_keys=True, default=str).encode()
+        ).hexdigest()[:16]
+        if request.args.get('v', '') == version:
+            resp = jsonify({'success': True, 'closed': False, 'unchanged': True, 'version': version})
+        else:
+            resp = jsonify({'success': True, 'closed': False, 'orders': orders,
+                            'table_no': table_no, 'version': version})
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 
 # ── Admin：手動關閉桌況 session ───────────────────

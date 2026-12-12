@@ -235,8 +235,10 @@ async function closeSession(table_no: string, label: string) {
 
 // ── 刪除 ─────────────────────────────────────────────────
 async function remove(table_no: string) {
+  // 先取 token 再移除（原本對 ref 呼叫 entries.find 會拋錯，導致刪除後沒有存檔）
+  const token = entries.value.find(e => e.table_no === table_no)?.token || ''
   entries.value = entries.value.filter(e => e.table_no !== table_no)
-  delete qrUrls.value[entries.find(e => e.table_no === table_no)?.token || '']
+  delete qrUrls.value[token]
   await saveTables()
 }
 

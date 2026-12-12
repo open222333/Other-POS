@@ -57,15 +57,15 @@ async function saveStore() {
         code:   storeForm.value.code,
         status: storeForm.value.status,
       })
-      toast.success('分店已更新')
+      toast.show('分店已更新', 'success')
     } else {
       await storeApi.create({ name: storeForm.value.name, code: storeForm.value.code })
-      toast.success('分店已新增')
+      toast.show('分店已新增', 'success')
     }
     showStoreModal.value = false
     await loadStores()
   } catch (e: any) {
-    toast.error(e?.response?.data?.message || '儲存失敗')
+    toast.show(e?.response?.data?.message || '儲存失敗', 'danger')
   } finally {
     saving.value = false
   }
@@ -75,10 +75,10 @@ async function deleteStore(s: Store) {
   if (!(await appConfirm(`確定刪除分店「${s.name}」？此操作無法復原。`, { danger: true }))) return
   try {
     await storeApi.delete(s._id)
-    toast.success('已刪除')
+    toast.show('已刪除', 'success')
     await loadStores()
   } catch (e: any) {
-    toast.error(e?.response?.data?.message || '刪除失敗')
+    toast.show(e?.response?.data?.message || '刪除失敗', 'danger')
   }
 }
 
@@ -123,11 +123,11 @@ async function saveUser() {
   saving.value = true
   try {
     await storeApi.createUser(selectedStoreId.value, userForm.value)
-    toast.success('帳號已建立')
+    toast.show('帳號已建立', 'success')
     showUserModal.value = false
     await loadStoreUsers()
   } catch (e: any) {
-    toast.error(e?.response?.data?.message || '建立失敗')
+    toast.show(e?.response?.data?.message || '建立失敗', 'danger')
   } finally {
     saving.value = false
   }

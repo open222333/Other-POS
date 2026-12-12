@@ -108,6 +108,9 @@ def _ensure_indexes():
           'partialFilterExpression': {'cust_order_id': {'$type': 'string'}}}),
         ('customer_orders', [('order_date', ASCENDING), ('created_at', DESCENDING)],
          {'name': 'cust_order_date_time'}),
+        # 顧客點餐頁每 5 秒輪詢 /my-orders（find_by_table：table_no + order_date，依 created_at 排序）
+        ('customer_orders', [('table_no', ASCENDING), ('order_date', ASCENDING), ('created_at', ASCENDING)],
+         {'name': 'cust_order_table_date'}),
         ('menus',           [('store_id', ASCENDING)],
          {'name': 'menus_store_id'}),
         ('pos_orders',      [('store_id', ASCENDING), ('created_at', DESCENDING)],

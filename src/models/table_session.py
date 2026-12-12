@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from src.redis_client import get_redis
 
 DEFAULT_TTL_HOURS = 6
-_CLOSE_FLAG_TTL = 300  # 關閉旗標存活 5 分鐘，供 SSE generator 感知
+_CLOSE_FLAG_TTL = 300  # 關閉旗標存活 5 分鐘（is_closed 用）
 
 
 class TableSession:
@@ -71,7 +71,7 @@ class TableSession:
     @classmethod
     def close(cls, table_no: str) -> bool:
         """
-        關閉桌況：刪除 session + token，設關閉旗標讓 SSE 感知。
+        關閉桌況：刪除 session + token，設關閉旗標（顧客頁輪詢 /my-orders 會得到 closed）。
         回傳 True 表示確實關閉了一個存在的 session。
         """
         r = cls._r()

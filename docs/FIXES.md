@@ -2,6 +2,22 @@
 
 > **Other-POS 注意**：本檔沿用自 Python-ERP_WMS，提到產品、倉庫、庫存、出入庫的條目是 WMS 版的歷史紀錄，那些模組在本專案已移除。
 
+## 2026-12-13 顧客點餐頁改輪詢、前端型別檢查歸零
+
+| 檔案 | 問題 | 修復說明 |
+|---|---|---|
+| `app/customer_order/view.py`、`frontend/src/views/OrderView.vue` | 顧客點餐頁用 SSE 長連線 `/customer-stream`，每支手機固定佔一條 gunicorn 執行緒（1 vCPU 預設共 8 條），約 7 桌同時開著頁面就讓後台與 POS 排隊卡住（D5 剩餘部分） | 改為 `GET /customer-order/my-orders` 短請求，前端每 5 秒輪詢；資料未變只回 `unchanged`；頁面在背景時暫停、回前景與送單後立即查；一律回 200（避免 axios 401 攔截器導去登入）。舊 `/customer-stream` 移除：已開著的舊頁面收到錯誤狀態後 EventSource 會停止重連，重新整理即換新版。廚房看板仍用 SSE |
+| `app/__init__.py` | 輪詢查詢 `table_no + order_date` 無對應索引 | 新增 `cust_order_table_date` 索引 |
+| `frontend/src/views/admin/StoresView.vue` | 呼叫不存在的 `toast.success()`／`toast.error()`：**新增／編輯／刪除分店、建立分店帳號成功後拋錯**，彈窗不關、列表不刷新，員工容易重複送出建出重複分店 | 改用 `toast.show(msg, 'success'|'danger')` |
+| `frontend/src/components/settings/AppearanceSettings.vue` | 對 Pinia store 的 `customColors` 多加 `.value`（store 已自動解包）：**自訂配色存檔時送出 undefined、從未存進伺服器**；編輯器開啟時欄位也是空的 | 拿掉 `.value` |
+| `frontend/src/views/admin/QrCodesView.vue` | 刪除桌號時對 ref 呼叫 `entries.find()` 拋錯，刪除後沒有存檔（此頁路由目前註解掉） | 先取 token 再移除 |
+| `frontend/src/views/admin/DeliverySettingsView.vue` | 模板內用 `window`（Vue 模板不開放），webhook 網址永遠顯示 `yourdomain.com` | 改在 script 取 `window.location.hostname` |
+| `frontend/src/components/menus/MenuItemModal.vue` | 拆元件時遺留的 `selectedMenuId`（子元件不存在），「此菜單尚無客製化選項組」提示永遠不顯示 | 改用 prop `menuId` |
+| `frontend/src/router/index.ts`、`components/users/TemplatesTab.vue` | 型別錯誤（`.at()`、角色型別） | `.at(-1)` 改 `slice(-1)[0]`（舊 iOS 相容）；角色型別改 `Role`，行為不變 |
+| `frontend/package.json` | 文件寫 vue-tsc 0 錯，但專案沒有安裝 vue-tsc，型別檢查實際上無法執行；實跑有 18 個錯誤 | 加入 `typescript`、`vue-tsc` devDependencies 與 `npm run type-check`；目前 0 錯 |
+
+驗證：`python3 -m pytest tests/unit -q` 全過（新增 `test_customer_my_orders.py`）；`npm run type-check` 0 錯；`vite build` 成功。
+
 ## 2026-12-12 第二輪：依賴弱點、Swagger 規格、結帳檢查
 
 | 檔案 | 問題 | 修復說明 |

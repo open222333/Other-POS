@@ -6,6 +6,9 @@ import { appConfirm } from '@/composables/useConfirm'
 
 const toast = useToastStore()
 
+// 模板裡無法存取 window（Vue 模板只開放少數全域物件），原寫法永遠顯示 yourdomain.com
+const webhookHost = window.location.hostname || 'yourdomain.com'
+
 const PLATFORMS = [
   { key: 'ubereats',  name: 'UberEats',  icon: 'bi-bicycle',       color: '#06c167' },
   { key: 'foodpanda', name: 'foodpanda', icon: 'bi-bag-heart-fill', color: '#d70f64' },
@@ -619,13 +622,13 @@ onMounted(async () => {
       <div class="col-12 col-md-6">
         <div class="fw-semibold small mb-1">UberEats</div>
         <code class="d-block p-2 bg-body-tertiary rounded small text-break">
-          https://{{ window?.location?.hostname || 'yourdomain.com' }}/delivery/webhook/ubereats
+          https://{{ webhookHost }}/delivery/webhook/ubereats
         </code>
       </div>
       <div class="col-12 col-md-6">
         <div class="fw-semibold small mb-1">foodpanda</div>
         <code class="d-block p-2 bg-body-tertiary rounded small text-break">
-          https://{{ window?.location?.hostname || 'yourdomain.com' }}/delivery/webhook/foodpanda
+          https://{{ webhookHost }}/delivery/webhook/foodpanda
         </code>
       </div>
     </div>
