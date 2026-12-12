@@ -22,8 +22,7 @@ class BasicConfig(object):
     JWT_ACCESS_TOKEN_EXPIRES  = timedelta(hours=JWT_ACCESS_TOKEN_EXPIRES_HOURS)
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=JWT_REFRESH_TOKEN_EXPIRES_DAYS)
     JWT_QUERY_STRING_NAME     = 'token'
-    JSON_AS_ASCII = False
-    JSON_SORT_KEYS = True
+    # JSON 輸出設定（中文不轉義、鍵排序）在 app/__init__.py 的 app.json（Flask 2.3+）
 
 
 class ProductionConfig(BasicConfig):

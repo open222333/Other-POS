@@ -84,6 +84,16 @@ class TestPosCheckoutValidation:
             r = client.post('/pos/sale', headers=admin_headers, json=_sale(items=[it]))
             assert r.status_code == 400, it
 
+    def test_discount_over_subtotal_400(self, client, admin_headers, db):
+        r = client.post('/pos/sale', headers=admin_headers, json=_sale(discount=151))
+        assert r.status_code == 400
+        assert db['pos_orders'].count_documents({}) == 0
+
+    def test_cash_not_enough_400(self, client, admin_headers):
+        r = client.post('/pos/sale', headers=admin_headers,
+                        json=_sale(payment={'type': 'cash', 'cash_amount': 100}))
+        assert r.status_code == 400
+
     def test_bad_store_id_400(self, client, admin_headers):
         r = client.post('/pos/sale', headers=admin_headers, json=_sale(store_id='bad-oid'))
         assert r.status_code == 400

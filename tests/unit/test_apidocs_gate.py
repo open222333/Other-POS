@@ -32,3 +32,30 @@ def test_root_returns_json_status_instead_of_redirect(client):
     assert resp.status_code == 200
     body = resp.get_json()
     assert body == {'success': True, 'service': 'pos-api'}
+
+
+def test_swagger_spec_builds_without_error(app):
+    """
+    開啟 Swagger 時 /apispec_1.json 要能產生（docstring YAML 寫錯會讓整份規格 500）。
+    正式 app 在測試中不註冊 Swagger，故把同一批 blueprint 掛到另一個 Flask app 上產生規格。
+    """
+    from flask import Flask
+    from flasgger import Swagger
+    from flask_jwt_extended import JWTManager
+
+    spec_app = Flask('spec_check')
+    spec_app.config['SECRET_KEY'] = 'x'
+    JWTManager(spec_app)
+    Swagger(spec_app)
+    for bp in app.blueprints.values():
+        spec_app.register_blueprint(bp)
+    resp = spec_app.test_client().get('/apispec_1.json')
+    assert resp.status_code == 200, resp.data[:300]
+    assert resp.get_json()['paths']
+
+
+def test_json_outputs_utf8_chinese(app):
+    """中文直接輸出 UTF-8，不轉成 \\uXXXX"""
+    from flask import jsonify
+    with app.test_request_context():
+        assert '收銀'.encode() in jsonify({'m': '收銀'}).get_data()

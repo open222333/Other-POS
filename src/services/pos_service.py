@@ -96,6 +96,18 @@ class PosService:
         if not payment.get('type'):
             return {'success': False, 'message': '請選擇付款方式'}, 400
 
+        # 折扣不可超過小計（否則應收為負數，營收報表會被扣減）；現金付款收現不可少於應收
+        subtotal = round(sum(it['quantity'] * it['unit_price'] for it in items), 2)
+        if discount > subtotal:
+            return {'success': False, 'message': f'折扣（{discount:g}）不可大於小計（{subtotal:g}）'}, 400
+        if payment.get('type') == 'cash':
+            try:
+                cash_amount = float(payment.get('cash_amount') or 0)
+            except (TypeError, ValueError):
+                return {'success': False, 'message': '收現金額格式錯誤'}, 400
+            if cash_amount < round(subtotal - discount, 2):
+                return {'success': False, 'message': '收現金額不足'}, 400
+
         # ── LINE Pay 全支付：先向 API 扣款，成功才記帳 ────────────────
         if payment.get('type') == 'linepay':
             linepay_key = str(payment.get('linepay_key', '')).strip()

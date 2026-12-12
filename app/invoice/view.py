@@ -465,7 +465,7 @@ def issue_invoice():
             buyer_id:      {type: string, description: "統一編號（B2B）"}
             love_code:     {type: string, description: "愛心碼"}
             customer_name: {type: string}
-            customer_email:{type: string}
+            customer_email: {type: string}
     responses:
       201: {description: 發票開立成功}
       400: {description: 失敗}

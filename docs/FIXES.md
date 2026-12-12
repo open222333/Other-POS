@@ -2,6 +2,16 @@
 
 > **Other-POS 注意**：本檔沿用自 Python-ERP_WMS，提到產品、倉庫、庫存、出入庫的條目是 WMS 版的歷史紀錄，那些模組在本專案已移除。
 
+## 2026-12-12 第二輪：依賴弱點、Swagger 規格、結帳檢查
+
+| 檔案 | 問題 | 修復說明 |
+|---|---|---|
+| `requirements.txt` | pip-audit 掃出 Flask、Werkzeug、requests（含 urllib3）、pymongo、cryptography、python-dotenv 共 50+ 筆已知弱點 | 升級至修補版：Flask 3.1.3、Werkzeug 3.1.9、requests 2.33.0、pymongo 4.18.3、cryptography 50.0.0、python-dotenv 1.2.2。全套單元測試在新舊版本都通過 |
+| `app/__init__.py`、`conf/config.py` | Flask 2.3 起 `JSON_AS_ASCII`／`JSON_SORT_KEYS` 已失效，升級後中文會變 `\uXXXX` | 改設 `app.json.ensure_ascii = False`、`sort_keys = True` |
+| `app/invoice/view.py` | `customer_email:{type: string}` 少一個空格，**`/apispec_1.json` 整份 500**（開啟 Swagger 時看不到 API 文件） | 補空格；新增測試把全部 blueprint 掛到另一個 app 產生規格，日後 docstring 寫錯會被測試擋下 |
+| `src/services/pos_service.py` | 後端未檢查折扣不可大於小計（應收變負數、營收被扣減），現金付款也未檢查收現是否足夠（只靠前端） | 兩者皆回 400 |
+| `frontend/package-lock.json` | npm audit 8 筆 high（axios、vue、postcss 等） | `npm audit fix`（不改 package.json）；剩 vite／esbuild 開發伺服器 1 筆，需升 vite 大版本，未處理 |
+
 ## 2026-12-12 檢查優化：點餐計價、限流、台灣時間分日
 
 | 檔案 | 問題 | 修復說明 |

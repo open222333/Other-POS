@@ -19,6 +19,10 @@ from src.observability import init_observability  # [OPT-N2] 可觀測性
 import json
 
 app = Flask(__name__)
+# Flask 2.3 起 JSON_AS_ASCII／JSON_SORT_KEYS 設定已移除，改設在 app.json：
+# 中文直接輸出 UTF-8（不轉成 \uXXXX，回應較小），鍵排序維持原行為
+app.json.ensure_ascii = False
+app.json.sort_keys = True
 
 # 部署在 nginx 反向代理後：讓 request.remote_addr 取 nginx 設定的 X-Forwarded-For 最後一段（真實用戶端 IP）。
 # 沒有這行時所有請求的來源 IP 都是 nginx 容器，登入限流（10 次／分）會變成「全站共用」，
