@@ -11,15 +11,26 @@
     <PosTopbar
       v-model:store="activeStore"
       v-model:menu="selectedMenu"
-      :stores="auth.storeList"
+      :stores="loggedIn ? auth.storeList : (publicStore ? [publicStore] : [])"
       :menus="storeMenus"
+      :logged-in="loggedIn"
       @show-history="showHistory = true"
+      @login="openLogin()"
+      @logout="handleLogout"
     />
 
     <!-- ── Main ──────────────────────────────────────── -->
     <div id="main">
       <!-- Left: Items ── [REFACTOR] 拆出至 components/pos/PosProductPanel.vue -->
+      <!-- [P14] 這台裝置從沒登入過：不知道要顯示哪家店 -->
+      <div v-if="!loggedIn && !publicStore && booted" id="panel-need-login">
+        <i class="bi bi-person-lock"></i>
+        <div class="fw-semibold fz-110">請先登入</div>
+        <div class="small text-muted">登入一次後，這台裝置未登入時也會顯示該店菜單</div>
+        <button class="btn btn-primary btn-lg px-5 mt-2" @click="openLogin()">登入</button>
+      </div>
       <PosProductPanel
+        v-else
         :selected-menu="selectedMenu"
         :menus="storeMenus"
         @item-click="handleItemClick"
@@ -79,10 +90,13 @@
 
   <!-- ── 今日銷售記錄 Modal ── [REFACTOR] 拆出至 components/pos/PosHistoryModal.vue -->
   <PosHistoryModal v-model:show="showHistory" />
+
+  <!-- ── [P14] POS 內登入 ── -->
+  <PosLoginModal v-if="showLogin" :hint="loginHint" @close="closeLogin" @success="onLoginSuccess" />
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useToastStore } from '@/stores/toast'
 import { useAuthStore } from '@/stores/auth'
 import http from '@/api'
@@ -95,6 +109,7 @@ import PosCustomizeModal from '@/components/pos/PosCustomizeModal.vue'
 import PosQtyNumpadModal from '@/components/pos/PosQtyNumpadModal.vue'
 import PosPaymentModal from '@/components/pos/PosPaymentModal.vue'
 import PosHistoryModal from '@/components/pos/PosHistoryModal.vue'
+import PosLoginModal from '@/components/pos/PosLoginModal.vue'
 // [REFACTOR] 共用型別拆出至 components/pos/types.ts
 import type { SelectionItem, CartRow } from '@/components/pos/types'
 
@@ -108,6 +123,22 @@ const payMethods = ref<any[]>([{ id: 'cash', label: '現金', enabled: true, has
 
 const selectedMenu      = ref('')
 const defaultMenuId     = ref('')   // 系統設定的 POS 預設菜單
+
+// ── [P14] 未登入：可看菜單、不能操作 ─────────────────
+// 顯示哪家店：這台裝置上次登入時的作業店家（存在本機）；從沒登入過則顯示「請先登入」
+const LAST_STORE_KEY = 'pos_last_store_id'
+const loggedIn    = computed(() => auth.isLoggedIn && !!auth.role)
+const publicStore = ref<{ _id: string; name: string } | null>(null)
+const booted      = ref(false)
+const showLogin   = ref(false)
+const loginHint   = ref('')
+let   pendingItem: any = null   // 未登入時點的品項：登入後自動加入購物車
+
+watch(() => auth.activeStoreId, id => {
+  if (id && loggedIn.value) {
+    try { localStorage.setItem(LAST_STORE_KEY, id) } catch { /* 無痕模式等 */ }
+  }
+})
 
 // ── 店家與菜單（門市需求 P1、P2：登入即帶入本店菜單）──────
 // 作業店家：auth.activeStoreId（登入時依帳號所屬店家／系統設定決定）；總部或多店帳號可在頂列切換
@@ -182,6 +213,11 @@ function commitToCart(item: any, selections: SelectionItem[]) {
 }
 
 function handleItemClick(item: any) {
+  if (!loggedIn.value) {
+    pendingItem = item
+    openLogin(`登入後會把「${item.name}」加入購物車`)
+    return
+  }
   // 直接加入購物車（套用預設選項），點購物車品項才開客製化 Modal
   const groups: any[] = item.applied_groups || []
   const selections: SelectionItem[] = []
@@ -259,7 +295,73 @@ function applyPreset(p: {type: 'percent'|'fixed'; value: number}) {
   }
 }
 
+// ── [P14] 登入／登出 ──────────────────────────────
+function openLogin(hint = '') {
+  loginHint.value = hint
+  showLogin.value = true
+}
+function closeLogin() {
+  showLogin.value = false
+  pendingItem = null
+}
+async function onLoginSuccess() {
+  showLogin.value = false
+  const item = pendingItem
+  pendingItem = null
+  await bootLoggedIn()
+  if (item) {
+    // 登入後的店家可能不同：從新菜單找同一品項
+    const found = storeMenus.value.flatMap((m: any) => m.items || [])
+      .find((i: any) => i._id === item._id && i.status === 1)
+    if (found) handleItemClick(found)
+  }
+}
+function handleLogout() {
+  auth.logout()
+  clearCart()
+  showHistory.value = false
+  showPayment.value = false
+  bootPublic()
+}
+// 操作中登入過期（refresh 也失敗）：保留購物車，請重新登入
+function onUnauthorized() {
+  auth.logout()
+  openLogin('登入已過期，請重新登入（購物車內容會保留）')
+}
+
 async function boot() {
+  if (auth.token) {
+    if (!auth.ready) await auth.fetchMe()
+    if (auth.role) return bootLoggedIn()
+    auth.logout()   // token 無效
+  }
+  return bootPublic()
+}
+
+async function bootPublic() {
+  menus.value = []
+  selectedMenu.value = ''
+  publicStore.value = null
+  let sid = ''
+  try { sid = localStorage.getItem(LAST_STORE_KEY) || '' } catch { /* ignore */ }
+  try {
+    if (sid) {
+      const r = await http.get('/pos/public/menu', { params: { store: sid } })
+      const d = r.data?.data || {}
+      publicStore.value   = d.store || null
+      defaultMenuId.value = d.default_menu_id || ''
+      menus.value         = d.menus || []
+      pickMenu()
+    }
+  } catch {
+    // 店家已刪除等：當作沒登入過
+    try { localStorage.removeItem(LAST_STORE_KEY) } catch { /* ignore */ }
+  } finally {
+    booted.value = true
+  }
+}
+
+async function bootLoggedIn() {
   try {
     if (!auth.ready) await auth.fetchMe()
     const [mr, pmr, sr] = await Promise.all([
@@ -284,16 +386,24 @@ async function boot() {
     discountPresets.value = s.pos_discount_presets || []
     defaultMenuId.value   = s.pos_default_menu_id || ''
     menus.value           = mr.data.data || []
+    publicStore.value     = null
+    if (auth.activeStoreId) {
+      try { localStorage.setItem(LAST_STORE_KEY, auth.activeStoreId) } catch { /* ignore */ }
+    }
     pickMenu()
   } catch {
     toast.show('載入菜單失敗', 'danger')
+  } finally {
+    booted.value = true
   }
 }
 
 onMounted(() => {
   // [REFACTOR] 時鐘與掃描框 focus 移至 PosTopbar
+  window.addEventListener('app:unauthorized', onUnauthorized)
   boot()
 })
+onUnmounted(() => window.removeEventListener('app:unauthorized', onUnauthorized))
 </script>
 
 <style scoped>
@@ -322,4 +432,9 @@ onMounted(() => {
 
 /* Main */
 #main { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+
+/* [P14] 從沒登入過的裝置 */
+#panel-need-login { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                    gap: 8px; color: #475569; text-align: center; padding: 24px; }
+#panel-need-login > i { font-size: 3rem; color: #94a3b8; }
 </style>

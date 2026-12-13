@@ -16,20 +16,25 @@
     </select>
     <div class="tb-spacer"></div>
     <span id="topbar-clock">{{ clock }}</span>
-    <div class="tb-sep tb-sep-user"></div>
-    <span id="topbar-user">👤 {{ auth.username }}</span>
-    <button class="tb-btn tb-btn-history" @click="emit('show-history')" aria-label="銷售記錄" title="銷售記錄">
-      <i class="bi bi-clock-history"></i><span class="tb-btn-text">銷售記錄</span>
-    </button>
-    <button class="tb-btn danger" @click="handleLogout" aria-label="登出" title="登出">
-      <i class="bi bi-box-arrow-right"></i><span class="tb-btn-text">登出</span>
+    <template v-if="loggedIn">
+      <div class="tb-sep tb-sep-user"></div>
+      <span id="topbar-user">👤 {{ auth.username }}</span>
+      <button class="tb-btn tb-btn-history" @click="emit('show-history')" aria-label="銷售記錄" title="銷售記錄">
+        <i class="bi bi-clock-history"></i><span class="tb-btn-text">銷售記錄</span>
+      </button>
+      <button class="tb-btn danger" @click="emit('logout')" aria-label="登出" title="登出">
+        <i class="bi bi-box-arrow-right"></i><span class="tb-btn-text">登出</span>
+      </button>
+    </template>
+    <!-- [P14] 未登入：可看菜單，登入後才能操作 -->
+    <button v-else class="tb-btn tb-btn-login" @click="emit('login')" aria-label="登入" title="登入">
+      <i class="bi bi-box-arrow-in-right"></i><span class="tb-btn-text">登入</span>
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{
@@ -37,16 +42,18 @@ const props = defineProps<{
   menu:   string
   stores: { _id: string; name: string }[]
   menus:  any[]   // 已依目前店家過濾
+  loggedIn: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'update:store', v: string): void
   (e: 'update:menu', v: string): void
   (e: 'show-history'): void
+  (e: 'login'): void
+  (e: 'logout'): void   // [P14] 登出後留在 POS（回到可看不可操作）
 }>()
 
 const auth   = useAuthStore()
-const router = useRouter()
 
 const storeModel = computed({
   get: () => props.store,
@@ -64,11 +71,6 @@ function tickClock() {
   clock.value = new Date().toLocaleTimeString('zh-TW', {
     hour: '2-digit', minute: '2-digit', second: '2-digit',
   })
-}
-
-async function handleLogout() {
-  auth.logout()
-  await router.push('/login')
 }
 
 onMounted(() => {
@@ -99,6 +101,8 @@ onUnmounted(() => clearInterval(clockTimer))
 .tb-btn:hover { background: #3a4060; }
 .tb-btn.danger { border-color: #7f1d1d; color: #fca5a5; }
 .tb-btn.danger:hover { background: #7f1d1d; }
+.tb-btn.tb-btn-login { background: #4f6ef7; border-color: #4f6ef7; color: #fff; font-size: 1rem; font-weight: 700; padding: 6px 18px; }
+.tb-btn.tb-btn-login:hover { background: #3a56d4; }
 /* [U13] 原本 1.56rem＋10px 內距，按鈕高於頂列（52px）而溢出；維持醒目但收在頂列內 */
 .tb-btn.tb-btn-history {
   padding: 6px 16px;

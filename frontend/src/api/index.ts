@@ -46,7 +46,9 @@ http.interceptors.response.use(
   res => res,
   async err => {
     const original: AxiosRequestConfig & { _retry?: boolean } = err.config
-    if (err.response?.status === 401 && !original._retry) {
+    // 登入本身回 401 是帳密錯誤，不是登入過期：不嘗試 refresh、不派送未授權事件
+    const isLoginCall = (original?.url || '').includes('/auth/login')
+    if (err.response?.status === 401 && !original._retry && !isLoginCall) {
       original._retry = true
       const refreshToken = localStorage.getItem('refreshToken')
       if (refreshToken) {

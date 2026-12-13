@@ -36,7 +36,8 @@ const router = createRouter({
     },
 
     // ── 獨立頁面 ────────────────────────────────────────
-    { path: '/pos',      component: () => import('@/views/PosView.vue'),      meta: { requiresAuth: true, title: 'POS 收銀台' } },
+    // [P14] POS 不需登入即可開啟：未登入只能看菜單，登入在 POS 內完成
+    { path: '/pos',      component: () => import('@/views/PosView.vue'),      meta: { title: 'POS 收銀台' } },
     { path: '/kitchen',  component: () => import('@/views/KitchenView.vue'),  meta: { title: '備餐顯示' } },
     { path: '/order',    component: () => import('@/views/OrderView.vue'),    meta: { title: '顧客點餐' } },
 

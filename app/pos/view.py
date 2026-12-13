@@ -35,6 +35,7 @@ from src.timeutil import local_today_str, local_to_utc, local_date_range_to_utc
 # [REFACTOR] 結帳/退款業務邏輯（含 LINE Pay / 全支付 provider 工廠 _get_linepay/_get_zpay）
 #            移至 src/services/pos_service.py，view 僅負責 request 解析與 jsonify
 from src.services.pos_service import PosService
+from app.extensions import limiter
 
 logger  = logging.getLogger(__name__)
 app_pos = Blueprint('app_pos', __name__)
@@ -53,6 +54,75 @@ def manifest():
         'theme_color': '#1e2235',
         'icons': [],
     })
+
+
+# ─────────────────────────────────────────────────────────────
+#  [P14] 未登入的 POS：唯讀公開菜單
+# ─────────────────────────────────────────────────────────────
+_PUBLIC_ITEM_KEYS   = ('_id', 'name', 'description', 'price', 'category', 'sort_order', 'status', 'color')
+_PUBLIC_GROUP_KEYS  = ('_id', 'name', 'type', 'required', 'color', 'sort_order')
+_PUBLIC_CHOICE_KEYS = ('_id', 'name', 'extra_price', 'is_default')
+
+
+def _public_menu(m: dict) -> dict:
+    """只留 POS 顯示需要的欄位；只含上架品項（status=1）"""
+    items = []
+    for it in m.get('items') or []:
+        if int(it.get('status', 1)) != 1:
+            continue
+        pub = {k: it[k] for k in _PUBLIC_ITEM_KEYS if k in it}
+        pub['applied_groups'] = [
+            {**{k: g[k] for k in _PUBLIC_GROUP_KEYS if k in g},
+             'choices': [{k: c[k] for k in _PUBLIC_CHOICE_KEYS if k in c} for c in g.get('choices') or []]}
+            for g in it.get('applied_groups') or []
+        ]
+        items.append(pub)
+    return {
+        '_id':        m['_id'],
+        'name':       m.get('name', ''),
+        'store_id':   m.get('store_id'),
+        'categories': [{k: c.get(k) for k in ('_id', 'name', 'sort_order', 'status')}
+                       for c in m.get('categories') or []],
+        'items':      items,
+    }
+
+
+@app_pos.route('/public/menu', methods=['GET'])
+@limiter.limit("60 per minute")
+def public_menu():
+    """
+    未登入的 POS 顯示用：指定店家的上架菜單（唯讀，不需登入）
+    ---
+    tags:
+      - POS
+    parameters:
+      - {in: query, name: store, type: string, required: true, description: "店家 ID（裝置上次登入的店家）"}
+    responses:
+      200: {description: "{store: {_id, name}, menus: [...], default_menu_id}"}
+      404: {description: 店家不存在}
+    """
+    from src.models.store import Store
+    from src.models.menu import Menu
+    from src.models.settings import SystemSettings
+    sid = request.args.get('store', '').strip()
+    try:
+        store = Store.find_by_id(sid) if sid else None
+    except Exception:
+        store = None
+    if not store:
+        return jsonify({'success': False, 'message': '店家不存在'}), 404
+    menus = [m for m in Menu.find_all(status=1)
+             if not m.get('store_id') or m.get('store_id') == sid]   # 本店菜單＋共用菜單
+    default_menu_id = SystemSettings.get('pos_default_menu_id') or ''
+    if not any(m['_id'] == default_menu_id for m in menus):
+        default_menu_id = ''
+    resp = jsonify({'success': True, 'data': {
+        'store':           {'_id': store['_id'], 'name': store.get('name', '')},
+        'menus':           [_public_menu(m) for m in menus],
+        'default_menu_id': default_menu_id,
+    }})
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 
 # ─────────────────────────────────────────────────────────────
