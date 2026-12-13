@@ -24,7 +24,7 @@ from src.mongo import get_db
 from src.models.pos import PosOrder
 from src.models.log import Log
 from src.permissions import get_current_store_id
-from src.constants import PosOrderStatus
+from src.constants import PosOrderStatus, OrderType
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +95,10 @@ class PosService:
                 return {'success': False, 'message': f"品項「{it.get('product_name')}」數量需大於 0、單價不可為負"}, 400
         if not payment.get('type'):
             return {'success': False, 'message': '請選擇付款方式'}, 400
+        # [P11] 訂單類型（選填，向下相容舊版前端；有帶就必須是合法值）
+        order_type = (data.get('order_type') or '').strip() or None
+        if order_type and order_type not in OrderType.ALL:
+            return {'success': False, 'message': '訂單類型無效'}, 400
 
         # 折扣不可超過小計（否則應收為負數，營收報表會被扣減）；現金付款收現不可少於應收
         subtotal = round(sum(it['quantity'] * it['unit_price'] for it in items), 2)
@@ -177,7 +181,7 @@ class PosService:
         result = PosOrder.create_sale(
             items=items, payment=payment,
             discount=discount, cashier=operator, remark=remark,
-            store_id=store_id,
+            store_id=store_id, order_type=order_type,
         )
         if not result['success']:
             return {'success': False, 'message': result['error']}, 400

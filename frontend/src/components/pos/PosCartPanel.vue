@@ -12,6 +12,16 @@
       </button>
     </div>
 
+    <!-- [P11] 訂單類型：先選才能點餐，點完可改 -->
+    <div id="order-type-bar" :class="{ 'need-pick': !orderType, flash: orderTypeFlash }" role="radiogroup" aria-label="訂單類型">
+      <button v-for="t in ORDER_TYPES" :key="t.id" type="button" class="ot-btn" role="radio"
+              :class="{ active: orderType === t.id }" :aria-checked="orderType === t.id"
+              @click="emit('update:orderType', t.id)">
+        <i class="bi" :class="t.icon"></i><span>{{ t.label }}</span>
+      </button>
+    </div>
+    <div v-if="!orderType" class="ot-hint">請先選擇訂單類型</div>
+
     <div id="cart-empty" :class="{ hidden: cart.length > 0 }">
       <i class="bi bi-cart-x"></i>
       <span>購物車空空如也</span>
@@ -67,12 +77,12 @@
       </div>
       <!-- [P8] 快結：用預設付款方式、金額剛好直接成交，不開付款視窗 -->
       <div class="checkout-row">
-        <button v-if="quickPayLabel" id="btn-quick" :disabled="cart.length === 0 || quickBusy"
+        <button v-if="quickPayLabel" id="btn-quick" :disabled="cart.length === 0 || quickBusy || !orderType"
                 @click="emit('quick-checkout')" :title="`以${quickPayLabel}、金額剛好直接成交`">
           <span v-if="quickBusy" class="spinner-border spinner-border-sm"></span>
           <i v-else class="bi bi-lightning-charge-fill fz-110"></i>快結<small>{{ quickPayLabel }}</small>
         </button>
-        <button id="btn-checkout" :disabled="cart.length === 0 || quickBusy" @click="emit('checkout')">
+        <button id="btn-checkout" :disabled="cart.length === 0 || quickBusy || !orderType" @click="emit('checkout')">
           <i class="bi bi-credit-card-2-front-fill fz-110"></i>結帳
         </button>
       </div>
@@ -83,6 +93,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { CartRow } from './types'
+import { ORDER_TYPES } from './types'
 
 const props = defineProps<{
   cart:            CartRow[]
@@ -93,6 +104,8 @@ const props = defineProps<{
   rowPrice:        (row: CartRow) => number
   quickPayLabel?:  string    // [P8] 空字串＝不顯示快結（預設付款方式需掃碼）
   quickBusy?:      boolean
+  orderType:       string    // [P11]
+  orderTypeFlash?: boolean   // 未選類型就點品項時閃一下提醒
 }>()
 
 const emit = defineEmits<{
@@ -105,6 +118,7 @@ const emit = defineEmits<{
   (e: 'apply-preset', p: { label: string; type: 'percent'|'fixed'; value: number }): void
   (e: 'checkout'): void
   (e: 'quick-checkout'): void
+  (e: 'update:orderType', v: string): void
 }>()
 
 const discountModel = computed({
@@ -119,6 +133,17 @@ const discountModel = computed({
 #cart-header { flex-shrink: 0; padding: 12px 16px; border-bottom: 1px solid #edf0f7;
                display: flex; align-items: center; justify-content: space-between; }
 #cart-header h6 { font-size: .92rem; font-weight: 700; margin: 0; }
+/* [P11] 訂單類型 */
+#order-type-bar { flex-shrink: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 8px 10px 4px; }
+.ot-btn { border: 1.5px solid #e2e8f0; background: #fff; border-radius: 9px; padding: 6px 2px; cursor: pointer;
+          display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: .74rem; font-weight: 700; color: #475569;
+          line-height: 1.1; min-height: 44px; justify-content: center; }
+.ot-btn i { font-size: 1rem; }
+.ot-btn.active { background: var(--accent, #4f6ef7); border-color: var(--accent, #4f6ef7); color: #fff; }
+#order-type-bar.need-pick .ot-btn { border-color: #f59e0b; }
+#order-type-bar.flash { animation: ot-flash .5s 2; }
+@keyframes ot-flash { 50% { background: #fef3c7; } }
+.ot-hint { flex-shrink: 0; font-size: .75rem; color: #b45309; text-align: center; padding: 0 10px 4px; font-weight: 600; }
 #cart-count { background: var(--accent); color: #fff; border-radius: 20px; font-size: .72rem; font-weight: 700; padding: 1px 8px; margin-left: 6px; }
 #cart-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #9ca3af; gap: 8px; font-size: .88rem; }
 #cart-empty.hidden { visibility: hidden; }

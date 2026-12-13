@@ -194,6 +194,7 @@ const props = defineProps<{
   invoiceEnabled:    boolean
   invAutoIssue:      boolean
   rowPrice:          (row: CartRow) => number
+  orderType:         string   // [P11]
 }>()
 
 const emit = defineEmits<{

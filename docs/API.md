@@ -86,7 +86,7 @@
 |------|------|------|------|
 | GET | `/pos/manifest.json` | PWA manifest | 無 |
 | GET | `/pos/public/menu` | [P14] 未登入 POS 顯示用：`?store=<店家ID>` 的上架菜單（本店＋共用菜單，只含顯示欄位；每 IP 60 次／分） | 無 |
-| POST | `/pos/sale` | 結帳（不扣庫存）：`items[]` 需 `product_name`、`quantity`(>0)、`unit_price`(≥0)，可帶 `menu_item_id`、`customizations_selected`；資料不完整回 400。LINE Pay / ZPay 整合 | admin/operator/cashier |
+| POST | `/pos/sale` | 結帳（不扣庫存）：`items[]` 需 `product_name`、`quantity`(>0)、`unit_price`(≥0)，可帶 `menu_item_id`、`customizations_selected`、`order_type`（[P11] `dine_in`/`takeout`/`phone`/`delivery`/`online`，選填）；資料不完整、折扣大於小計、現金不足回 400。LINE Pay / ZPay 整合 | admin/operator/cashier |
 | GET | `/pos/sales` | 查詢銷售紀錄（可篩：date/cashier/status/source） | admin/operator/cashier |
 | GET | `/pos/sales/export` | 匯出銷售 CSV（streaming） | admin/operator/cashier |
 | POST | `/pos/sales/import` | 批次匯入歷史銷售 | admin |
@@ -98,7 +98,7 @@
 | PUT | `/pos/linepay-settings` | 更新 LINE Pay 設定 | admin |
 | GET | `/pos/zpay-settings` | 取得全支付設定 | JWT |
 | PUT | `/pos/zpay-settings` | 更新全支付設定 | admin |
-| GET | `/pos/summary` | 銷售報表（日/週/月/年細分） | admin/operator/cashier |
+| GET | `/pos/summary` | 銷售報表（日/週/月/年細分，以台灣時間分日）；另回 `hourly`（0–23 時營業額）、`top_items`（品項排行前 20）、`by_order_type`（訂單類型分布）[P10][P11] | admin/operator/cashier |
 
 ## `/customer-order` — 顧客點單
 

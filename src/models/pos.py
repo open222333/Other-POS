@@ -3,7 +3,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from src.mongo import get_db
 # [REFACTOR] 狀態字串改由 src/constants.py 統一管理
-from src.constants import PosOrderStatus
+from src.constants import PosOrderStatus, OrderType
 from src.timeutil import local_today_str, TZ_NAME
 
 
@@ -75,7 +75,7 @@ class PosOrder:
         'order_no': 1, 'source': 1, 'cashier': 1,
         'items.quantity': 1, 'subtotal': 1, 'discount': 1, 'total_amount': 1,
         'payment_type': 1, 'cash_amount': 1, 'change_amount': 1,
-        'status': 1, 'remark': 1, 'created_at': 1,
+        'status': 1, 'remark': 1, 'created_at': 1, 'order_type': 1,
     }
 
     @classmethod
@@ -167,6 +167,59 @@ class PosOrder:
         }
 
     @classmethod
+    def breakdown(cls, date_from: datetime, date_to: datetime,
+                  status: str = PosOrderStatus.COMPLETED, store_filter: dict = None,
+                  top_n: int = 20) -> dict:
+        """
+        [P10][P11] 期間內：每小時營業額（台灣時間 0–23 時）、品項銷售排行、訂單類型分布。
+        回傳 {'hourly': [{hour, orders, amount}]×24, 'top_items': [{name, quantity, amount}],
+              'by_order_type': [{order_type, label, orders, amount}]}
+        """
+        match = dict(store_filter or {})
+        match['created_at'] = {'$gte': date_from, '$lte': date_to}
+        if status:
+            match['status'] = status
+        col = cls._col()
+
+        hours = {h: {'hour': h, 'orders': 0, 'amount': 0.0} for h in range(24)}
+        for g in col.aggregate([
+            {'$match': match},
+            {'$group': {'_id': {'$hour': {'date': '$created_at', 'timezone': TZ_NAME}},
+                        'orders': {'$sum': 1},
+                        'amount': {'$sum': {'$ifNull': ['$total_amount', 0]}}}},
+        ]):
+            if g['_id'] in hours:
+                hours[g['_id']].update(orders=g['orders'], amount=round(g['amount'], 2))
+
+        # 品項：依品名彙總（菜單改價或跨菜單同名視為同一品項）；金額為品項小計（未扣整單折扣）
+        top_items = [
+            {'name': g['_id'] or '（未命名）', 'quantity': g['quantity'], 'amount': round(g['amount'], 2)}
+            for g in col.aggregate([
+                {'$match': match},
+                {'$unwind': '$items'},
+                {'$group': {'_id': '$items.product_name',
+                            'quantity': {'$sum': {'$ifNull': ['$items.quantity', 0]}},
+                            'amount':   {'$sum': {'$ifNull': ['$items.subtotal', 0]}}}},
+                {'$sort': {'quantity': -1, 'amount': -1}},
+                {'$limit': top_n},
+            ])
+        ]
+
+        by_type = []
+        for g in col.aggregate([
+            {'$match': match},
+            {'$group': {'_id': {'$ifNull': ['$order_type', '']},
+                        'orders': {'$sum': 1},
+                        'amount': {'$sum': {'$ifNull': ['$total_amount', 0]}}}},
+            {'$sort': {'amount': -1}},
+        ]):
+            by_type.append({'order_type': g['_id'],
+                            'label': OrderType.LABELS.get(g['_id'], '未分類'),
+                            'orders': g['orders'], 'amount': round(g['amount'], 2)})
+
+        return {'hourly': list(hours.values()), 'top_items': top_items, 'by_order_type': by_type}
+
+    @classmethod
     def find_by_id(cls, sid: str, store_filter: dict = None) -> dict:
         try:
             q = {'_id': ObjectId(sid)}
@@ -178,7 +231,7 @@ class PosOrder:
 
     @classmethod
     def create_sale(cls, items: list, payment: dict, discount: float, cashier: str,
-                    remark: str = '', store_id: str = None) -> dict:
+                    remark: str = '', store_id: str = None, order_type: str = None) -> dict:
         """
         建立 POS 現場銷售單（POS 版：不扣庫存，也不會因庫存擋下結帳）。
         items: [{menu_item_id?, product_name, unit?, quantity, unit_price, customizations_selected?}]
@@ -220,6 +273,8 @@ class PosOrder:
             'status':                 PosOrderStatus.COMPLETED,
             'created_at':             now,
         }
+        if order_type:
+            order_doc['order_type'] = order_type   # [P11]
         if store_id:
             sid_obj = _to_object_id(store_id, 'store_id')
             if sid_obj is None:
@@ -332,6 +387,7 @@ class PosOrder:
         order_doc = {
             'order_no':          _gen_order_no(),
             'source':            platform,
+            'order_type':        OrderType.DELIVERY,   # [P11]
             'delivery_order_id': del_oid,
             'external_order_no': delivery_order.get('external_order_no', ''),
             'customer_name':     delivery_order.get('customer_name', ''),
@@ -403,6 +459,7 @@ class PosOrder:
             'remark':                 f"顧客點單 桌號：{cust_order.get('table_no', '')}",
             'status':                 PosOrderStatus.COMPLETED,
             'source':                 'cust_order',
+            'order_type':             OrderType.DINE_IN,   # [P11] 掃碼點餐在桌邊點
             'cust_order_id':          co_id,
             'created_at':             now,
         }
@@ -459,6 +516,8 @@ class PosOrder:
                 'card_amount':   card_amount,
                 'change_amount': change_amount,
                 'remark':        str(r.get('remark')         or ''),
+                **({'order_type': str(r.get('order_type')).strip()}
+                   if str(r.get('order_type') or '').strip() in OrderType.ALL else {}),
                 'status':        status,
                 'created_at':    created_at,
                 'imported':      True,        # 標記為匯入資料

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ORDER_TYPE_LABEL } from '@/components/pos/types'
 import { ref, onMounted } from 'vue'
 import http from '@/api'
 import { useToastStore } from '@/stores/toast'
@@ -79,6 +80,7 @@ interface PosSaleRecord {
   _id: string
   order_no: string
   source?: string
+  order_type?: string   // [P11]
   cashier?: string
   items: PosItem[]
   subtotal: number
@@ -275,6 +277,7 @@ onMounted(() => {
                 <span :class="`badge bg-${SOURCE_COLOR[s.source || 'pos'] || 'secondary'}`">
                   {{ SOURCE_LABEL[s.source || 'pos'] || s.source }}
                 </span>
+                <span v-if="s.order_type" class="badge text-bg-light border ms-1">{{ ORDER_TYPE_LABEL[s.order_type] || s.order_type }}</span>
               </td>
               <td class="small">{{ s.cashier || '—' }}</td>
               <td class="text-end small">

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SalesBreakdown from '@/components/pos/SalesBreakdown.vue'
+import type { HourRow, ItemRow, TypeRow } from '@/components/pos/SalesBreakdown.vue'
 import { ref, computed, onMounted } from 'vue'
 import http from '@/api'
 import { useToastStore } from '@/stores/toast'
@@ -37,6 +39,9 @@ interface SummaryData {
   card_total: number
   orders?: ReportOrder[]
   breakdown?: Breakdown[]
+  hourly?: HourRow[]          // [P10]
+  top_items?: ItemRow[]       // [P10]
+  by_order_type?: TypeRow[]   // [P11]
 }
 
 const report  = ref<SummaryData | null>(null)
@@ -254,6 +259,10 @@ onMounted(loadReport)
         <div v-else class="text-center text-muted py-3">請選擇期間後查詢</div>
       </div>
     </div>
+
+    <!-- [P10][P11] 時段、品項、訂單類型 -->
+    <SalesBreakdown v-if="report" class="mb-3"
+                    :hourly="report.hourly" :top-items="report.top_items" :by-order-type="report.by_order_type" />
 
     <!-- 週/月：每日明細 -->
     <div v-if="report?.breakdown?.length && (period === 'week' || period === 'month')" class="table-card mb-3">

@@ -14,6 +14,7 @@ export interface PosPaymentProps {
   invoiceEnabled:    boolean
   invAutoIssue:      boolean
   rowPrice:          (row: CartRow) => number
+  orderType:         string   // [P11]
 }
 
 export type PosPaymentEmit = (event: 'update:show' | 'success', ...args: any[]) => void
@@ -198,6 +199,7 @@ export function usePosPayment(props: PosPaymentProps, emit: PosPaymentEmit) {
         items,
         payment,
         discount: props.discount,
+        order_type: props.orderType || undefined,   // [P11]
         remark:   payRemark.value,
       })
       toast.show('結帳成功！', 'success')

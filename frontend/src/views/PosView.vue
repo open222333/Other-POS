@@ -54,6 +54,8 @@
         :quick-pay-label="quickPayMethod?.label || ''"
         :quick-busy="quickBusy"
         @quick-checkout="quickCheckout"
+        v-model:order-type="orderType"
+        :order-type-flash="orderTypeFlash"
       />
     </div>
   </div>
@@ -88,6 +90,7 @@
     :invoice-enabled="invoiceEnabled"
     :inv-auto-issue="invAutoIssue"
     :row-price="rowPrice"
+    :order-type="orderType"
     @success="clearCart"
   />
 
@@ -165,6 +168,9 @@ function pickMenu() {
 watch(storeMenus, pickMenu)
 
 const cart              = ref<CartRow[]>([])
+// [P11] 訂單類型：每單先選才能點，結帳／清空後重選
+const orderType         = ref('')
+const orderTypeFlash    = ref(false)
 const discount          = ref(0)
 const discountPresets   = ref<{label:string; type:'percent'|'fixed'; value:number}[]>([])
 
@@ -219,6 +225,13 @@ function handleItemClick(item: any) {
   if (!loggedIn.value) {
     pendingItem = item
     openLogin(`登入後會把「${item.name}」加入購物車`)
+    return
+  }
+  if (!orderType.value) {
+    toast.show('請先選擇訂單類型（內用／外帶…）', 'warning')
+    orderTypeFlash.value = false
+    requestAnimationFrame(() => { orderTypeFlash.value = true })
+    setTimeout(() => { orderTypeFlash.value = false }, 1100)
     return
   }
   // 直接加入購物車（套用預設選項），點購物車品項才開客製化 Modal
@@ -287,7 +300,7 @@ function changeQty(idx: number, delta: number) {
 }
 
 function removeCart(idx: number) { cart.value.splice(idx, 1) }
-function clearCart() { cart.value = []; discount.value = 0 }
+function clearCart() { cart.value = []; discount.value = 0; orderType.value = '' }
 
 // ── [P8] 快結：預設付款方式（付款設定排第一且啟用）、金額剛好，直接成交 ──
 const SCAN_PAY_IDS = ['linepay', 'zpay']   // 需掃顧客條碼，不能快結
@@ -321,6 +334,7 @@ async function quickCheckout() {
       },
       discount: discount.value,
       remark:   '',
+      order_type: orderType.value || undefined,
     })
     toast.show(`快結成功：${m.label} NT$ ${total}`, 'success')
     clearCart()

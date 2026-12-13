@@ -13,12 +13,24 @@
             </h5>
             <div class="text-muted small mt-1">{{ todayStr }} · 共 {{ historyOrders.length }} 筆</div>
           </div>
-          <button class="btn-close" @click="close()"></button>
+          <div class="d-flex align-items-center gap-2">
+            <!-- [P10] 前台簡易版統計 -->
+            <div class="btn-group btn-group-sm" role="group" aria-label="檢視">
+              <button class="btn" :class="view === 'list' ? 'btn-primary' : 'btn-outline-primary'" @click="view = 'list'">明細</button>
+              <button class="btn" :class="view === 'stats' ? 'btn-primary' : 'btn-outline-primary'" @click="showStats">今日統計</button>
+            </div>
+            <button class="btn-close" @click="close()"></button>
+          </div>
         </div>
 
         <!-- Body -->
         <div class="hist-body">
-          <div v-if="historyLoading" class="text-center py-5">
+          <div v-if="view === 'stats'" class="p-3">
+            <div v-if="statsLoading" class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+            <SalesBreakdown v-else-if="stats" compact :max-items="10"
+                            :hourly="stats.hourly" :top-items="stats.top_items" :by-order-type="stats.by_order_type" />
+          </div>
+          <div v-else-if="historyLoading" class="text-center py-5">
             <div class="spinner-border text-primary"></div>
             <div class="text-muted small mt-2">載入中…</div>
           </div>
@@ -56,6 +68,7 @@
 
                 <!-- 付款方式 + 狀態 -->
                 <div class="hist-tags">
+                  <span v-if="o.order_type" class="hist-pay-badge">{{ ORDER_TYPE_LABEL[o.order_type] || o.order_type }}</span>
                   <span class="hist-pay-badge">{{ PAY_LABEL[o.payment_type] || o.payment_type }}</span>
                   <span :class="`badge ${o.status === 'refunded' ? 'bg-danger' : 'bg-success'}`">
                     {{ o.status === 'refunded' ? '已退款' : '完成' }}
@@ -148,6 +161,8 @@ import { ref, computed, watch } from 'vue'
 import { useToastStore } from '@/stores/toast'
 import { useAuthStore } from '@/stores/auth'
 import http from '@/api'
+import SalesBreakdown from './SalesBreakdown.vue'
+import { ORDER_TYPE_LABEL } from './types'
 
 const props = defineProps<{
   show: boolean
@@ -168,6 +183,23 @@ function toggleOrderDetail(id: string) {
 }
 
 function close() { emit('update:show', false) }
+
+// ── [P10] 今日統計（每小時營業額、熱銷品項、訂單類型）──
+const view         = ref<'list' | 'stats'>('list')
+const stats        = ref<any>(null)
+const statsLoading = ref(false)
+async function showStats() {
+  view.value = 'stats'
+  statsLoading.value = true
+  try {
+    const res = await http.get('/pos/summary', { params: { period: 'day', date: new Date().toLocaleDateString('sv') } })
+    stats.value = res.data?.data || null
+  } catch {
+    toast.show('載入統計失敗', 'danger')
+  } finally {
+    statsLoading.value = false
+  }
+}
 
 // ── [P9] 退款 ─────────────────────────────────────
 const auth         = useAuthStore()
@@ -238,7 +270,7 @@ async function loadHistory() {
 }
 
 watch(() => props.show, val => {
-  if (val) { expandedOrderId.value = null; refundingId.value = null; loadHistory() }
+  if (val) { expandedOrderId.value = null; refundingId.value = null; view.value = 'list'; loadHistory() }
 })
 </script>
 

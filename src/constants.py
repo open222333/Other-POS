@@ -65,6 +65,18 @@ class PosOrderStatus:
     IMPORTABLE = (COMPLETED, REFUNDED)
 
 
+class OrderType:
+    """[P11] 銷售單訂單類型（POS 結帳前選擇；外送單自動為 delivery、掃碼點單自動為 dine_in）"""
+    DINE_IN  = 'dine_in'
+    TAKEOUT  = 'takeout'
+    PHONE    = 'phone'
+    DELIVERY = 'delivery'
+    ONLINE   = 'online'
+
+    ALL = (DINE_IN, TAKEOUT, PHONE, DELIVERY, ONLINE)
+    LABELS = {DINE_IN: '內用', TAKEOUT: '外帶', PHONE: '電話訂餐', DELIVERY: '外送', ONLINE: '線上點餐'}
+
+
 class DeliveryOrderStatus:
     """外送平台訂單狀態。
 

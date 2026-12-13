@@ -260,7 +260,7 @@ def export_sales():
         'order_no', 'source', 'cashier',
         'items_count', 'subtotal', 'discount', 'total_amount',
         'payment_type', 'cash_amount', 'change_amount',
-        'status', 'remark', 'created_at',
+        'status', 'remark', 'created_at', 'order_type',
     ]
 
     def generate():
@@ -284,6 +284,7 @@ def export_sales():
                 r.get('status', ''),
                 r.get('remark', ''),
                 r.get('created_at', ''),
+                r.get('order_type', ''),
             ])
             yield buf.getvalue(); buf.seek(0); buf.truncate()
 
@@ -703,6 +704,10 @@ def sales_summary():
         'cash_total':     stats['cash_total'],
         'card_total':     stats['card_total'],
     }
+
+    # [P10][P11] 每小時營業額（台灣時間）、品項排行、訂單類型分布
+    summary.update(PosOrder.breakdown(date_from, date_to, status=PosOrderStatus.COMPLETED,
+                                      store_filter=get_store_filter()))
 
     # ── 依期間決定明細格式 ────────────────────────
     if period == 'day':
