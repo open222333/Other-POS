@@ -191,13 +191,14 @@ class PosOrder:
             if g['_id'] in hours:
                 hours[g['_id']].update(orders=g['orders'], amount=round(g['amount'], 2))
 
-        # 品項：依品名彙總（菜單改價或跨菜單同名視為同一品項）；金額為品項小計（未扣整單折扣）
+        # 品項：依品名彙總（外送單用對應到的菜單品名，與儀表板一致）；金額為品項小計（未扣整單折扣）
         top_items = [
             {'name': g['_id'] or '（未命名）', 'quantity': g['quantity'], 'amount': round(g['amount'], 2)}
             for g in col.aggregate([
                 {'$match': match},
                 {'$unwind': '$items'},
-                {'$group': {'_id': '$items.product_name',
+                # 外送單未對應到菜單時 menu_item_name 為空字串（非缺欄位），也要退回平台品名
+                {'$group': {'_id': {'$cond': [{'$in': [{'$ifNull': ['$items.menu_item_name', '']}, ['']]}, '$items.product_name', '$items.menu_item_name']},
                             'quantity': {'$sum': {'$ifNull': ['$items.quantity', 0]}},
                             'amount':   {'$sum': {'$ifNull': ['$items.subtotal', 0]}}}},
                 {'$sort': {'quantity': -1, 'amount': -1}},

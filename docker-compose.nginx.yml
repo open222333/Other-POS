@@ -10,6 +10,8 @@ services:
       - "443:443"
     volumes:
       - ./conf/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      # [N7] 安全標頭（範本內 include /etc/nginx/snippets/*.conf）
+      - ./conf/nginx/snippets:/etc/nginx/snippets:ro
       # NGINX_MODE=http                → conf/nginx/conf.d/default.conf.http.template
       # NGINX_MODE=cloudflare          → conf/nginx/conf.d/default.conf.cloudflare.template
       # NGINX_MODE=https-letsencrypt   → conf/nginx/conf.d/default.conf.https-letsencrypt.template
@@ -17,9 +19,16 @@ services:
       # CF_CERT_DIR：http 模式掛空目錄；cloudflare 模式改指向憑證路徑
       - ${CF_CERT_DIR:-./conf/nginx/certs/cloudflare}:/etc/ssl/cloudflare:ro
       - ./logs/nginx:/var/log/nginx
+    # [N6] 等 api 健康（MongoDB 連得上）再啟動，避免剛開機時一律 502
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/nginx-health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     # [OPT] 見 docker-compose.api.yml 說明；nginx access/error log 量通常最大，同套上限
     logging:
       driver: json-file

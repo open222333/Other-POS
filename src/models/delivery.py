@@ -11,14 +11,19 @@ from src.mongo import get_db
 # [REFACTOR] 狀態集合與 terminal state guard 遷移至 src/constants.py 統一管理
 from src.constants import DeliveryOrderStatus
 from src.timeutil import local_today_str
-import random, string
 
 
 def _gen_order_no(platform: str) -> str:
-    d    = local_today_str()   # 台灣日期
-    rand = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
+    """[D7] UBE／FP／DEL-YYYYMMDD-NNNN：台灣日期＋各平台當日連號（counters 原子遞增，不重複、利於對帳）"""
+    d      = local_today_str()   # 台灣日期
     prefix = {'ubereats': 'UBE', 'foodpanda': 'FP'}.get(platform, 'DEL')
-    return f'{prefix}-{d}-{rand}'
+    counter = get_db()['counters'].find_one_and_update(
+        {'_id': f'delivery_order_{prefix}_{d}'},
+        {'$inc': {'seq': 1}},
+        upsert=True,
+        return_document=True,
+    )
+    return f"{prefix}-{d}-{counter['seq']:04d}"
 
 
 def _fmt(doc) -> dict:

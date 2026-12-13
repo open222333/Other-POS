@@ -85,7 +85,8 @@ def _top_items(start: datetime, scope: dict) -> list:
                         'status': PosOrderStatus.COMPLETED, **scope}},
             {'$unwind': '$items'},
             {'$group': {
-                '_id': {'$ifNull': ['$items.menu_item_name', '$items.product_name']},
+                # 外送單未對應到菜單時 menu_item_name 為空字串（非缺欄位），原寫法會顯示成「（未命名）」
+                '_id': {'$cond': [{'$in': [{'$ifNull': ['$items.menu_item_name', '']}, ['']]}, '$items.product_name', '$items.menu_item_name']},
                 'qty': {'$sum': {'$ifNull': ['$items.quantity', 0]}},
                 'amount': {'$sum': {'$ifNull': ['$items.subtotal', 0]}},
             }},

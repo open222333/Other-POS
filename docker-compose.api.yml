@@ -15,11 +15,18 @@ services:
       - ./src:/app/src
       - ./run.py:/app/run.py
       - ./conf:/app/conf
-      - ./logs:/app/logs
     depends_on:
       - mongo
       - redis
     restart: unless-stopped
+    # [N6] 健康檢查：MongoDB 連得上才算健康（/healthz，nginx 不對外轉送）。
+    # slim image 沒有 curl，用 Python 標準庫呼叫
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/healthz' % os.environ.get('FLASK_PORT','5000'), timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     # [OPT-MEM] 記憶體硬上限，避免 api 異常吃光記憶體拖垮同機 MongoDB / Redis（OPTIMIZATION_REPORT N8）。
     # 實測預設 2 workers × 4 threads 啟動後約 220MB（RSS 合計），512m 保留匯出、尖峰的餘裕。
     # 超過上限容器會被 OOM kill 並由 restart 自動拉起；調高 GUNICORN_WORKERS 時請同步調高。

@@ -52,7 +52,8 @@ def manifest():
         'orientation': 'landscape',
         'background_color': '#1e2235',
         'theme_color': '#1e2235',
-        'icons': [],
+        'scope': '/',
+        'icons': [{'src': '/pos-icon.svg', 'sizes': 'any', 'type': 'image/svg+xml', 'purpose': 'any'}],
     })
 
 

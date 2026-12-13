@@ -327,3 +327,12 @@ class TestDeliveryApi:
                           headers=make_headers('admin'))
         assert resp.status_code == 200
         assert DeliverySettings.find_store_by_external('foodpanda', 'V-55') == sid
+
+
+def test_delivery_order_no_sequential_per_platform(db):
+    """[D7] 外送單號改為各平台當日連號"""
+    from src.models.delivery import _gen_order_no
+    a, b = _gen_order_no('ubereats'), _gen_order_no('ubereats')
+    f = _gen_order_no('foodpanda')
+    assert a.startswith('UBE-') and a.endswith('-0001') and b.endswith('-0002')
+    assert f.startswith('FP-') and f.endswith('-0001')

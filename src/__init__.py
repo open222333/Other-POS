@@ -1,6 +1,6 @@
 from configparser import ConfigParser
-from os.path import exists, join
-from os import makedirs, environ
+from os.path import join
+from os import environ
 import logging
 
 
@@ -11,19 +11,15 @@ config.read(join('conf', 'config.ini'))
 # logs相關參數
 # 關閉log功能 輸入選項 (true, True, 1) 預設 不關閉
 LOG_DISABLE = config.getboolean('LOG', 'LOG_DISABLE', fallback=False)
-# logs路徑 預設 logs
-LOG_PATH = config.get('LOG', 'LOG_PATH', fallback='logs')
 # 設定紀錄log等級 DEBUG,INFO,WARNING,ERROR,CRITICAL 預設WARNING
-LOG_LEVEL = config.get('LOG', 'LOG_LEVEL', fallback='WARNING')
-# 關閉紀錄log檔案 輸入選項 (true, True, 1)  預設 不關閉
-LOG_FILE_DISABLE = config.getboolean('LOG', 'LOG_FILE_DISABLE', fallback=False)
-
-# 建立log資料夾
-if not exists(LOG_PATH) and not LOG_DISABLE:
-    makedirs(LOG_PATH)
+LOG_LEVEL = config.get('LOG', 'LOG_LEVEL', fallback='WARNING').strip().upper() or 'WARNING'
+# [N9] 日誌一律輸出到 stdout（Docker 慣例，由 docker logging 上限與輪替管理）；
+#      原本的 LOG_PATH／LOG_FILE_DISABLE 從未有任何 FileHandler 使用，已移除
 
 if LOG_DISABLE:
     logging.disable()
+elif LOG_LEVEL in ('DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'):
+    logging.getLogger().setLevel(LOG_LEVEL)   # 預設 WARNING＝與 Python 預設相同，行為不變
 
 
 # flask json 設定檔路徑 預設值 conf/flask.json

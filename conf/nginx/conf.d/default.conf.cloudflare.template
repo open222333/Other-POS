@@ -23,6 +23,11 @@ upstream flask_app {
 
 # HTTP → HTTPS 強制導向
 server {
+    include /etc/nginx/snippets/security-headers.conf;
+    location = /nginx-health {
+        access_log off;
+        return 200 "ok\n";
+    }
     listen      80;
     server_name admin.example.com;
     location / {
@@ -32,6 +37,8 @@ server {
 
 # HTTPS（Cloudflare Origin CA 憑證）
 server {
+    include /etc/nginx/snippets/security-headers.conf;
+    include /etc/nginx/snippets/hsts.conf;
     listen      443 ssl;
     server_name admin.example.com;
 
@@ -43,8 +50,6 @@ server {
     ssl_prefer_server_ciphers on;
     ssl_session_cache         shared:SSL:10m;
     ssl_session_timeout       1d;
-
-    # add_header Strict-Transport-Security "max-age=63072000" always;
 
     client_max_body_size 50M;
 
@@ -83,6 +88,8 @@ server {
 
     # ── SSE 長連線（廚房看板 / 顧客點餐即時推播）─────────────
     location ~* ^/customer-order/stream {
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/hsts.conf;
         proxy_pass         http://flask_app;
         proxy_http_version 1.1;
         proxy_set_header   Host              $host;
@@ -118,18 +125,24 @@ server {
     }
 
     location = /index.html {
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/hsts.conf;
         add_header Cache-Control "no-cache, no-store, must-revalidate";
         add_header Pragma "no-cache";
         add_header Expires 0;
     }
 
     location ^~ /assets/ {
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/hsts.conf;
         expires 1y;
         add_header Cache-Control "public, immutable";
         access_log off;
     }
 
     location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/hsts.conf;
         try_files $uri $uri/ /index.html;
         add_header Cache-Control "no-cache, no-store, must-revalidate";
         add_header Pragma "no-cache";
@@ -137,6 +150,8 @@ server {
     }
 
     location = /nginx-health {
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/hsts.conf;
         access_log  off;
         return      200 "ok\n";
         add_header  Content-Type text/plain;
@@ -151,6 +166,11 @@ server {
 
 # HTTP → HTTPS 強制導向
 server {
+    include /etc/nginx/snippets/security-headers.conf;
+    location = /nginx-health {
+        access_log off;
+        return 200 "ok\n";
+    }
     listen      80;
     server_name order.example.com;
     location / {
@@ -160,6 +180,8 @@ server {
 
 # HTTPS（Cloudflare Origin CA 憑證）
 server {
+    include /etc/nginx/snippets/security-headers.conf;
+    include /etc/nginx/snippets/hsts.conf;
     listen      443 ssl;
     server_name order.example.com;
 
@@ -216,6 +238,8 @@ server {
 
     # ── SSE 長連線（顧客點餐即時推播）──────────────────────────
     location ~* ^/customer-order/stream {
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/hsts.conf;
         proxy_pass         http://flask_app;
         proxy_http_version 1.1;
         proxy_set_header   Host              $host;
@@ -247,18 +271,24 @@ server {
     }
 
     location = /index.html {
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/hsts.conf;
         add_header Cache-Control "no-cache, no-store, must-revalidate";
         add_header Pragma "no-cache";
         add_header Expires 0;
     }
 
     location ^~ /assets/ {
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/hsts.conf;
         expires 1y;
         add_header Cache-Control "public, immutable";
         access_log off;
     }
 
     location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/hsts.conf;
         try_files $uri $uri/ /index.html;
         add_header Cache-Control "no-cache, no-store, must-revalidate";
         add_header Pragma "no-cache";
@@ -266,6 +296,8 @@ server {
     }
 
     location = /nginx-health {
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/hsts.conf;
         access_log  off;
         return      200 "ok\n";
         add_header  Content-Type text/plain;

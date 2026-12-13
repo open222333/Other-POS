@@ -81,6 +81,32 @@ def status():
     return jsonify({'success': True, 'service': 'pos-api'})
 
 
+@app.route("/healthz")
+def healthz():
+    """
+    [N6] 容器健康檢查（docker compose healthcheck 用；nginx 不轉送此路徑，外部連不到）。
+    MongoDB 連不上回 503；Redis 連不上只標示 degraded（點餐桌況會受影響，但收銀可用）。
+    """
+    from src.mongo import get_db
+    from src.redis_client import get_redis
+    checks = {}
+    try:
+        get_db().command('ping')
+        checks['mongo'] = 'ok'
+    except Exception:
+        checks['mongo'] = 'down'
+    try:
+        get_redis().ping()
+        checks['redis'] = 'ok'
+    except Exception:
+        checks['redis'] = 'down'
+    ok = checks['mongo'] == 'ok'
+    status = 'ok' if ok and checks['redis'] == 'ok' else ('degraded' if ok else 'down')
+    resp = jsonify({'status': status, **checks})
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp, (200 if ok else 503)
+
+
 def _ensure_indexes():
     """在應用啟動時建立 MongoDB 複合索引。
     - unique 索引建立前先去重，避免舊資料導致啟動失敗。
