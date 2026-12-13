@@ -12,7 +12,9 @@
           <button class="btn-close" @click="emit('close')"></button>
         </div>
         <div class="modal-body mh-60vh overflow-y-auto">
-          <div v-for="grp in target?.applied_groups" :key="grp._id" class="og-section">
+          <!-- [P6] 選項組顏色：左側色條＋標題底色，區分不同選項組 -->
+          <div v-for="grp in target?.applied_groups" :key="grp._id" class="og-section"
+               :class="{ colored: !!grp.color }" :style="grp.color ? { '--og-color': grp.color } : undefined">
             <div class="og-title">
               {{ grp.name }}
               <span v-if="grp.required" class="og-badge required">必選</span>
@@ -116,6 +118,8 @@ function confirmCustom() {
   box-shadow: 0 20px 60px rgba(0,0,0,.3);
 }
 .og-section { margin-bottom: 20px; }
+.og-section.colored { border-left: 6px solid var(--og-color); padding-left: 10px; border-radius: 4px; }
+.og-section.colored .og-title { color: inherit; }
 .og-title {
   font-size: .88rem; font-weight: 700; color: #1e2235;
   margin-bottom: 8px; display: flex; align-items: center; gap: 6px;

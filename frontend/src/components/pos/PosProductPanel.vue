@@ -24,8 +24,10 @@
       <div v-else-if="filteredItems.length === 0" class="text-center text-muted py-4 grid-full">
         <i class="bi bi-inbox fs-2"></i><p class="mt-2">無符合品項</p>
       </div>
+      <!-- [P4] 品項顏色：整格底色，字色依底色深淺自動切換 -->
       <div v-for="item in filteredItems" :key="item._id"
-           class="prod-card" @click="emit('item-click', item)">
+           class="prod-card" :class="{ colored: !!item.color }" :style="cardStyle(item)"
+           @click="emit('item-click', item)">
         <div class="pc-name">{{ item.name }}</div>
         <div class="pc-sub">{{ item.category || '' }}</div>
         <div class="pc-price">NT$ {{ item.price }}</div>
@@ -39,6 +41,12 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import { textColorOn } from '@/components/menus/colors'
+
+function cardStyle(item: any) {
+  if (!item.color) return undefined
+  return { '--card-bg': item.color, '--card-fg': textColorOn(item.color) } as Record<string, string>
+}
 
 const props = defineProps<{
   selectedMenu: string
@@ -116,6 +124,12 @@ watch(() => props.selectedMenu, () => {
   position: relative;
 }
 .prod-card:hover  { border-color: var(--accent); }
+.prod-card.colored { background: var(--card-bg); border-color: var(--card-bg); }
+.prod-card.colored:hover { border-color: var(--accent); }
+.prod-card.colored .pc-name,
+.prod-card.colored .pc-price,
+.prod-card.colored .pc-custom-badge { color: var(--card-fg); }
+.prod-card.colored .pc-sub { color: var(--card-fg); opacity: .75; }
 .prod-card:active { transform: scale(.95); }
 .pc-name  { font-size: 1rem; font-weight: 700; line-height: 1.35; color: #1e2235; }
 .pc-sub   { font-size: .72rem; color: #9ca3af; margin-top: 4px; }

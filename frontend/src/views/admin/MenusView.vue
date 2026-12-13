@@ -253,6 +253,25 @@ function openOgModal(og?: OptionGroup) {
   ogModal.value?.open(og)
 }
 
+// [P5] 選項組上下移：POS 與點餐頁的客製化視窗依此順序顯示
+const ogMoving = ref(false)
+async function moveOg(idx: number, delta: number) {
+  const list = selectedMenuData.value?.option_groups || []
+  const to = idx + delta
+  if (to < 0 || to >= list.length || ogMoving.value) return
+  const ids = list.map(g => g._id)
+  ;[ids[idx], ids[to]] = [ids[to], ids[idx]]
+  ogMoving.value = true
+  try {
+    await http.put(`/menu/${selectedMenuId.value}/option-group-order`, { ids })
+    await loadMenuDetail(selectedMenuId.value)
+  } catch (e: any) {
+    toast.show(e?.response?.data?.message || '調整順序失敗', 'danger')
+  } finally {
+    ogMoving.value = false
+  }
+}
+
 async function delOg(gid: string) {
   if (!(await appConfirm('確定要刪除此選項組？已套用的品項也將移除關聯。', { danger: true }))) return
   try {
@@ -493,7 +512,9 @@ onMounted(() => {
                            :checked="selectedItemIds.includes(item._id)"
                            @change="toggleItemSelect(item._id)" />
                   </td>
-                  <td class="fw-semibold">{{ item.name }}</td>
+                  <td class="fw-semibold">
+                    <span v-if="item.color" class="color-dot" :style="{ background: item.color }"></span>{{ item.name }}
+                  </td>
                   <td class="small text-muted">{{ item.category || '—' }}</td>
                   <td class="text-end">${{ Number(item.price || 0).toLocaleString() }}</td>
                   <td>
@@ -567,8 +588,10 @@ onMounted(() => {
                 <tr v-else-if="!selectedMenuData?.option_groups?.length">
                   <td colspan="6" class="text-center text-muted py-3">尚無客製化選項組，點右上角「新增選項組」</td>
                 </tr>
-                <tr v-for="og in selectedMenuData?.option_groups" :key="og._id">
-                  <td class="fw-semibold">{{ og.name }}</td>
+                <tr v-for="(og, ogIdx) in selectedMenuData?.option_groups" :key="og._id">
+                  <td class="fw-semibold">
+                    <span v-if="og.color" class="color-dot" :style="{ background: og.color }"></span>{{ og.name }}
+                  </td>
                   <td>
                     <span :class="og.type === 'single' ? 'badge bg-primary' : 'badge bg-secondary'">
                       {{ og.type === 'single' ? '單選' : '多選' }}
@@ -589,6 +612,11 @@ onMounted(() => {
                   </td>
                   <td>
                     <div class="d-flex gap-1">
+                      <button class="btn btn-xs btn-outline-secondary" :disabled="ogMoving || ogIdx === 0"
+                              @click="moveOg(ogIdx, -1)" aria-label="上移" title="上移"><i class="bi bi-arrow-up"></i></button>
+                      <button class="btn btn-xs btn-outline-secondary"
+                              :disabled="ogMoving || ogIdx === (selectedMenuData?.option_groups?.length || 0) - 1"
+                              @click="moveOg(ogIdx, 1)" aria-label="下移" title="下移"><i class="bi bi-arrow-down"></i></button>
                       <button class="btn btn-xs btn-outline-primary"  @click="openOgModal(og)" aria-label="編輯" title="編輯"><i class="bi bi-pencil"></i></button>
                       <button class="btn btn-xs btn-outline-danger"   @click="delOg(og._id)" aria-label="刪除" title="刪除"><i class="bi bi-trash"></i></button>
                     </div>
@@ -719,4 +747,5 @@ onMounted(() => {
 /* 批次編輯按鈕 */
 .btn-outline-indigo { border-color: #6366f1; color: #6366f1; background: transparent; }
 .btn-outline-indigo:hover { background: #6366f1; color: #fff; }
+.color-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
 </style>

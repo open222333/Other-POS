@@ -6,6 +6,7 @@ import http from '@/api'
 import { useToastStore } from '@/stores/toast'
 import { useFieldErrors } from '@/composables/useFieldErrors'
 import type { MenuData, MenuItemData } from './types'
+import ColorSwatchPicker from './ColorSwatchPicker.vue'
 
 const props = defineProps<{
   menuId:     string
@@ -20,14 +21,14 @@ const saving = ref(false)
 // 品項表單
 const emptyItem = () => ({
   _id: '', name: '', category: '', price: 0, description: '',
-  sort_order: 0, status: 1, applied_group_ids: [] as string[],
+  sort_order: 0, status: 1, applied_group_ids: [] as string[], color: '',
 })
 
 const showItemModal = ref(false)
 const itemForm = ref<{
   _id: string; name: string; category: string; price: number; description: string;
   sort_order: number; status: number;
-  applied_group_ids: string[];
+  applied_group_ids: string[]; color: string;
 }>(emptyItem())
 
 function open(item?: MenuItemData) {
@@ -41,6 +42,7 @@ function open(item?: MenuItemData) {
       price: src.price || 0, description: src.description || '',
       sort_order: src.sort_order || 0, status: src.status ?? 1,
       applied_group_ids: [...(src.applied_group_ids || [])],
+      color: src.color || '',
     }
   } else if (itemForm.value._id) {
     itemForm.value = emptyItem()
@@ -126,6 +128,10 @@ defineExpose({ open })
                   <option :value="1">啟用</option>
                   <option :value="0">停用</option>
                 </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold">POS 格子顏色</label>
+                <ColorSwatchPicker v-model="itemForm.color" label="POS 格子顏色" />
               </div>
               <div class="col-12">
                 <label class="form-label fw-semibold">描述</label>

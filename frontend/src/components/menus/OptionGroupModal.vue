@@ -6,6 +6,7 @@ import http from '@/api'
 import { useToastStore } from '@/stores/toast'
 import { useFieldErrors } from '@/composables/useFieldErrors'
 import type { OptionGroup } from './types'
+import ColorSwatchPicker from './ColorSwatchPicker.vue'
 
 const props = defineProps<{ menuId: string }>()
 const emit  = defineEmits<{ (e: 'saved'): void }>()
@@ -21,9 +22,10 @@ const ogForm = ref<{
   name: string
   type: 'single' | 'multiple'
   required: boolean
+  color: string
   choices: { _id: string; name: string; extra_price: number; is_default: boolean }[]
 }>({
-  _id: '', name: '', type: 'single', required: true, choices: [],
+  _id: '', name: '', type: 'single', required: true, color: '', choices: [],
 })
 
 function open(og?: OptionGroup) {
@@ -34,10 +36,11 @@ function open(og?: OptionGroup) {
       name:     og.name,
       type:     og.type,
       required: og.required,
+      color:    og.color || '',
       choices:  og.choices.map(c => ({ ...c })),
     }
   } else if (ogForm.value._id) {
-    ogForm.value = { _id: '', name: '', type: 'single', required: true, choices: [] }
+    ogForm.value = { _id: '', name: '', type: 'single', required: true, color: '', choices: [] }
   }
   showOgModal.value = true
 }
@@ -48,6 +51,14 @@ function addChoice() {
 
 function removeChoice(idx: number) {
   ogForm.value.choices.splice(idx, 1)
+}
+
+// [P5] 選項上下移
+function moveChoice(idx: number, delta: number) {
+  const list = ogForm.value.choices
+  const to = idx + delta
+  if (to < 0 || to >= list.length) return
+  ;[list[idx], list[to]] = [list[to], list[idx]]
 }
 
 function setDefault(idx: number) {
@@ -69,8 +80,10 @@ async function saveOg() {
       name:     ogForm.value.name.trim(),
       type:     ogForm.value.type,
       required: ogForm.value.required,
+      color:    ogForm.value.color,
       choices:  ogForm.value.choices
         .map(c => ({
+          _id:         c._id || undefined,   // 保留選項 ID（原本每次存檔都換新 ID）
           name:        c.name.trim(),
           extra_price: Number(c.extra_price) || 0,
           is_default:  c.is_default,
@@ -84,7 +97,7 @@ async function saveOg() {
     }
     toast.show('儲存成功', 'success')
     showOgModal.value = false
-    if (isNew) ogForm.value = { _id: '', name: '', type: 'single', required: true, choices: [] }
+    if (isNew) ogForm.value = { _id: '', name: '', type: 'single', required: true, color: '', choices: [] }
     emit('saved')
   } catch (e: any) {
     toast.show(e?.response?.data?.message || '儲存失敗', 'danger')
@@ -132,6 +145,11 @@ defineExpose({ open })
               </div>
             </div>
 
+            <div class="mb-3">
+              <label class="form-label fw-semibold">顏色 <span class="text-muted small fw-normal">（POS 客製化視窗以此色區分選項組）</span></label>
+              <ColorSwatchPicker v-model="ogForm.color" label="選項組顏色" />
+            </div>
+
             <!-- 選項清單 -->
             <div class="d-flex align-items-center justify-content-between mb-2">
               <label class="form-label fw-semibold mb-0">選項清單</label>
@@ -162,6 +180,12 @@ defineExpose({ open })
                     :title="ogForm.type === 'single' ? '設為預設' : '切換預設'">
                     <i class="bi" :class="ch.is_default ? 'bi-star-fill' : 'bi-star'"></i>
                   </button>
+                </div>
+                <div class="btn-group btn-group-sm">
+                  <button type="button" class="btn btn-outline-secondary" :disabled="idx === 0"
+                          @click="moveChoice(idx, -1)" aria-label="上移" title="上移"><i class="bi bi-arrow-up"></i></button>
+                  <button type="button" class="btn btn-outline-secondary" :disabled="idx === ogForm.choices.length - 1"
+                          @click="moveChoice(idx, 1)" aria-label="下移" title="下移"><i class="bi bi-arrow-down"></i></button>
                 </div>
                 <div>
                   <button type="button" class="btn btn-sm btn-outline-danger" @click="removeChoice(idx)" aria-label="移除" title="移除">

@@ -10,7 +10,16 @@ Collection: menus
 from datetime import datetime
 from bson import ObjectId
 from src.mongo import get_db
+import re
 import uuid
+
+_COLOR_RE = re.compile(r'^#[0-9a-fA-F]{6}$')
+
+
+def _clean_color(v) -> str:
+    """[P4][P6] 顏色只接受 #RRGGBB，其他（含空值）一律存空字串＝不設定"""
+    v = (v or '').strip() if isinstance(v, str) else ''
+    return v.lower() if _COLOR_RE.match(v) else ''
 
 
 def _new_item_id() -> str:
@@ -88,10 +97,9 @@ def _fmt_menu(doc) -> dict:
         if 'applied_group_ids' not in item:
             item['applied_group_ids'] = []
         # 解析 applied_group_ids → applied_groups（供前端 & POS 直接使用）
-        item['applied_groups'] = [
-            og_lookup[gid] for gid in item['applied_group_ids']
-            if gid in og_lookup
-        ]
+        # [P5] 依菜單選項組的排列順序（可在管理頁上下移），不依品項勾選的先後
+        applied = set(item['applied_group_ids'])
+        item['applied_groups'] = [og for og in d['option_groups'] if og['_id'] in applied]
     return d
 
 
@@ -177,6 +185,7 @@ class Menu:
             'applied_group_ids': [str(g) for g in raw_gids],
             'sort_order':        int(data.get('sort_order', 0)),
             'status':            int(data.get('status', 1)),
+            'color':             _clean_color(data.get('color')),   # [P4] POS 品項格子顏色
         }
         cls._col().update_one(
             {'_id': ObjectId(mid)},
@@ -197,6 +206,8 @@ class Menu:
             set_fields['items.$[el].sort_order'] = int(data['sort_order'])
         if 'status' in data:
             set_fields['items.$[el].status'] = int(data['status'])
+        if 'color' in data:
+            set_fields['items.$[el].color'] = _clean_color(data['color'])   # [P4]
         if 'customizations' in data:
             set_fields['items.$[el].customizations'] = \
                 _parse_customizations(data['customizations'])
@@ -318,6 +329,7 @@ class Menu:
             'name':     (data.get('name') or '').strip(),
             'type':     'multiple' if data.get('type') == 'multiple' else 'single',
             'required': bool(data.get('required', True)),
+            'color':    _clean_color(data.get('color')),   # [P6] 客製化選項組顏色
             'choices':  [],
         }
         for ch in (data.get('choices') or []):
@@ -356,6 +368,8 @@ class Menu:
                 'multiple' if data['type'] == 'multiple' else 'single'
         if 'required' in data:
             set_fields['option_groups.$[g].required'] = bool(data['required'])
+        if 'color' in data:
+            set_fields['option_groups.$[g].color'] = _clean_color(data['color'])   # [P6]
         if 'choices' in data:
             choices = []
             for ch in (data['choices'] or []):
@@ -375,6 +389,26 @@ class Menu:
             array_filters=[{'g._id': gid}],
         )
         return r.matched_count > 0
+
+    @classmethod
+    def reorder_option_groups(cls, mid: str, ordered_ids: list) -> bool:
+        """
+        [P5] 依 ordered_ids 重排選項組（POS 與點餐頁的客製化視窗照此順序顯示）。
+        ordered_ids 必須剛好是現有全部選項組 ID（不多不少），否則回 False。
+        """
+        doc = cls._col().find_one({'_id': ObjectId(mid)}, {'option_groups': 1})
+        if not doc:
+            return False
+        groups = doc.get('option_groups') or []
+        by_id = {g['_id']: g for g in groups}
+        ids = [str(i) for i in ordered_ids or []]
+        if len(ids) != len(groups) or set(ids) != set(by_id):
+            return False
+        cls._col().update_one(
+            {'_id': ObjectId(mid)},
+            {'$set': {'option_groups': [by_id[i] for i in ids], 'updated_at': datetime.utcnow()}},
+        )
+        return True
 
     @classmethod
     def delete_option_group(cls, mid: str, gid: str) -> bool:

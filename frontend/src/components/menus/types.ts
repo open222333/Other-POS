@@ -18,6 +18,7 @@ export interface OptionGroup {
   name:     string
   type:     'single' | 'multiple'
   required: boolean
+  color?:   string   // [P6]
   choices:  OptionChoice[]
 }
 
@@ -31,6 +32,7 @@ export interface MenuItemData {
   sort_order:        number
   applied_group_ids: string[]
   applied_groups:    OptionGroup[]
+  color?:            string   // [P4]
 }
 
 export interface MenuData {

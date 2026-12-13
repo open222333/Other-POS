@@ -329,6 +329,7 @@ def import_all_menus():
                 'status':            int(it.get('status', 1)),
                 'customizations':    it.get('customizations', []),
                 'applied_group_ids': remapped_gids,
+                'color':             it.get('color', ''),   # [P4] 匯入保留品項顏色
             }
             if iname in existing_items:
                 Menu.update_item(mid, existing_items[iname], item_data)
@@ -572,6 +573,39 @@ def add_option_group(mid):
     return jsonify({'success': True, 'option_group': og}), 201
 
 
+@app_menu.route('/<mid>/option-group-order', methods=['PUT'])
+@jwt_required()
+@require_role('admin', 'operator')
+def reorder_option_groups(mid):
+    """
+    [P5] 調整選項組順序
+    ---
+    tags:
+      - Menu
+    security:
+      - Bearer: []
+    parameters:
+      - {in: path, name: mid, type: string, required: true}
+      - in: body
+        name: body
+        required: true
+        schema:
+          properties:
+            ids: {type: array, items: {type: string}, description: "全部選項組 ID，依新順序"}
+    responses:
+      200: {description: 成功}
+      400: {description: ids 與現有選項組不符}
+    """
+    if not Menu.find_by_id(mid, store_filter=get_store_filter()):
+        return jsonify({'success': False, 'message': '菜單不存在'}), 404
+    ids = (request.get_json(silent=True) or {}).get('ids')
+    if not isinstance(ids, list) or not Menu.reorder_option_groups(mid, ids):
+        return jsonify({'success': False, 'message': '選項組清單與目前不符，請重新整理'}), 400
+    Log.create(get_jwt_identity(), '調整選項組順序', f'menu={mid}')
+    _invalidate_cust_menu_cache()
+    return jsonify({'success': True})
+
+
 @app_menu.route('/<mid>/option-group/<gid>', methods=['PUT'])
 @jwt_required()
 @require_role('admin', 'operator')
@@ -768,6 +802,7 @@ def import_menu(mid):
             'status':            int(it.get('status', 1)),
             'customizations':    it.get('customizations', []),
             'applied_group_ids': remapped_gids,
+            'color':             it.get('color', ''),   # [P4] 匯入保留品項顏色
         }
 
         if name in existing_items:

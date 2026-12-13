@@ -68,7 +68,8 @@
 | DELETE | `/menu/<mid>/category/<cat_id>` | 刪除分類 | admin/operator |
 | GET | `/menu/<mid>/option-group` | 列出選項組 | JWT |
 | POST | `/menu/<mid>/option-group` | 新增選項組 | admin/operator |
-| PUT | `/menu/<mid>/option-group/<gid>` | 修改選項組 | admin/operator |
+| PUT | `/menu/<mid>/option-group-order` | [P5] 調整選項組順序（body `ids`：全部選項組 ID 依新順序；POS／點餐頁客製化視窗照此順序） | admin/operator |
+| PUT | `/menu/<mid>/option-group/<gid>` | 修改選項組（可帶 `color` #RRGGBB [P6]；選項帶 `_id` 會保留原 ID） | admin/operator |
 | DELETE | `/menu/<mid>/option-group/<gid>` | 刪除選項組（移除品項關聯） | admin/operator |
 | GET | `/menu/<mid>/export` | 匯出單一菜單 JSON | admin/operator |
 | POST | `/menu/<mid>/import` | 匯入分類/選項組/品項至指定菜單 | admin/operator |
