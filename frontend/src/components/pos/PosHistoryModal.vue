@@ -97,6 +97,26 @@
                   <span>折扣</span>
                   <span class="text-danger fw-bold">- NT$ {{ o.discount }}</span>
                 </div>
+
+                <!-- [P9] 前台整筆退款（後端權限：店長 operator 以上） -->
+                <div v-if="o.status === 'completed'" class="hist-refund">
+                  <template v-if="refundingId !== o._id">
+                    <button class="btn btn-outline-danger btn-sm" :disabled="!canRefund"
+                            @click.stop="startRefund(o._id)">
+                      <i class="bi bi-arrow-counterclockwise me-1"></i>整筆退款
+                    </button>
+                    <span v-if="!canRefund" class="small text-muted">退款需店長以上帳號</span>
+                  </template>
+                  <div v-else class="hist-refund-form" @click.stop>
+                    <input v-model="refundReason" class="form-control form-control-sm" maxlength="100"
+                           placeholder="退款原因（必填，例：客訴、點錯）" @keyup.enter="confirmRefund(o)" />
+                    <button class="btn btn-danger btn-sm text-nowrap" :disabled="refundBusy || !refundReason.trim()"
+                            @click="confirmRefund(o)">
+                      <span v-if="refundBusy" class="spinner-border spinner-border-sm me-1"></span>確認退款 NT$ {{ o.total_amount }}
+                    </button>
+                    <button class="btn btn-light btn-sm" :disabled="refundBusy" @click="refundingId = null">取消</button>
+                  </div>
+                </div>
               </div>
 
             </div>
@@ -126,6 +146,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useToastStore } from '@/stores/toast'
+import { useAuthStore } from '@/stores/auth'
 import http from '@/api'
 
 const props = defineProps<{
@@ -147,6 +168,34 @@ function toggleOrderDetail(id: string) {
 }
 
 function close() { emit('update:show', false) }
+
+// ── [P9] 退款 ─────────────────────────────────────
+const auth         = useAuthStore()
+const canRefund    = computed(() => ['operator', 'admin', 'super_admin'].includes(auth.role ?? ''))
+const refundingId  = ref<string | null>(null)
+const refundReason = ref('')
+const refundBusy   = ref(false)
+
+function startRefund(id: string) {
+  refundingId.value  = id
+  refundReason.value = ''
+}
+
+async function confirmRefund(o: any) {
+  const reason = refundReason.value.trim()
+  if (!reason || refundBusy.value) return
+  refundBusy.value = true
+  try {
+    await http.post(`/pos/sales/${o._id}/refund`, { reason })
+    toast.show(`已退款 #${o.order_no}`, 'success')
+    refundingId.value = null
+    await loadHistory()
+  } catch (e: any) {
+    toast.show(e?.response?.data?.message ?? '退款失敗', 'danger')
+  } finally {
+    refundBusy.value = false
+  }
+}
 
 // ── 今日銷售記錄 ──────────────────────────────────
 const todayStr = computed(() => {
@@ -189,11 +238,15 @@ async function loadHistory() {
 }
 
 watch(() => props.show, val => {
-  if (val) { expandedOrderId.value = null; loadHistory() }
+  if (val) { expandedOrderId.value = null; refundingId.value = null; loadHistory() }
 })
 </script>
 
 <style scoped>
+/* [P9] 退款 */
+.hist-refund { display: flex; align-items: center; gap: 10px; padding: 10px 0 2px; border-top: 1px dashed #e5e7eb; margin-top: 8px; }
+.hist-refund-form { display: flex; gap: 6px; width: 100%; }
+
 /* Modal backdrop（複製自 PosView.vue 共用樣式） */
 .modal-backdrop-custom { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1050; display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 16px; }
 

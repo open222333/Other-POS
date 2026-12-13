@@ -51,6 +51,9 @@
         @clear="clearCart"
         @apply-preset="applyPreset"
         @checkout="showPayment = true"
+        :quick-pay-label="quickPayMethod?.label || ''"
+        :quick-busy="quickBusy"
+        @quick-checkout="quickCheckout"
       />
     </div>
   </div>
@@ -285,6 +288,48 @@ function changeQty(idx: number, delta: number) {
 
 function removeCart(idx: number) { cart.value.splice(idx, 1) }
 function clearCart() { cart.value = []; discount.value = 0 }
+
+// ── [P8] 快結：預設付款方式（付款設定排第一且啟用）、金額剛好，直接成交 ──
+const SCAN_PAY_IDS = ['linepay', 'zpay']   // 需掃顧客條碼，不能快結
+const quickPayMethod = computed(() => {
+  const m = payMethods.value.find((x: any) => x.enabled !== false)
+  return m && !SCAN_PAY_IDS.includes(m.id) ? m : null
+})
+const quickBusy = ref(false)
+async function quickCheckout() {
+  const m = quickPayMethod.value
+  if (!m || !cart.value.length || quickBusy.value) return
+  const total = cartTotal.value.total
+  quickBusy.value = true
+  try {
+    await http.post('/pos/sale', {
+      store_id: auth.activeStoreId ?? undefined,
+      items: cart.value.map(r => ({
+        menu_item_id: r.item._id,
+        product_name: r.item.name,
+        unit:         '份',
+        quantity:     r.quantity,
+        unit_price:   rowPrice(r),
+        customizations_selected: (r.selections || []).map((s: SelectionItem) => ({
+          group_name: s.group_name, choice_name: s.choice_name, extra_price: s.extra_price,
+        })),
+      })),
+      payment: {
+        type:        m.id,
+        cash_amount: m.has_cash ? total : 0,
+        card_amount: m.has_cash ? 0 : total,
+      },
+      discount: discount.value,
+      remark:   '',
+    })
+    toast.show(`快結成功：${m.label} NT$ ${total}`, 'success')
+    clearCart()
+  } catch (e: any) {
+    toast.show(e?.response?.data?.message ?? '結帳失敗', 'danger')
+  } finally {
+    quickBusy.value = false
+  }
+}
 
 function applyPreset(p: {type: 'percent'|'fixed'; value: number}) {
   const sub = cartTotal.value.subtotal

@@ -65,9 +65,17 @@
         <span id="cf-total-lbl">合計</span>
         <span id="cf-total">NT$ {{ cartTotal.total }}</span>
       </div>
-      <button id="btn-checkout" :disabled="cart.length === 0" @click="emit('checkout')">
-        <i class="bi bi-credit-card-2-front-fill fz-110"></i>結帳
-      </button>
+      <!-- [P8] 快結：用預設付款方式、金額剛好直接成交，不開付款視窗 -->
+      <div class="checkout-row">
+        <button v-if="quickPayLabel" id="btn-quick" :disabled="cart.length === 0 || quickBusy"
+                @click="emit('quick-checkout')" :title="`以${quickPayLabel}、金額剛好直接成交`">
+          <span v-if="quickBusy" class="spinner-border spinner-border-sm"></span>
+          <i v-else class="bi bi-lightning-charge-fill fz-110"></i>快結<small>{{ quickPayLabel }}</small>
+        </button>
+        <button id="btn-checkout" :disabled="cart.length === 0 || quickBusy" @click="emit('checkout')">
+          <i class="bi bi-credit-card-2-front-fill fz-110"></i>結帳
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -83,6 +91,8 @@ const props = defineProps<{
   isMenuMode:      boolean
   cartTotal:       { subtotal: number; total: number; count: number }
   rowPrice:        (row: CartRow) => number
+  quickPayLabel?:  string    // [P8] 空字串＝不顯示快結（預設付款方式需掃碼）
+  quickBusy?:      boolean
 }>()
 
 const emit = defineEmits<{
@@ -94,6 +104,7 @@ const emit = defineEmits<{
   (e: 'remove', idx: number): void
   (e: 'apply-preset', p: { label: string; type: 'percent'|'fixed'; value: number }): void
   (e: 'checkout'): void
+  (e: 'quick-checkout'): void
 }>()
 
 const discountModel = computed({
@@ -143,6 +154,14 @@ const discountModel = computed({
                 cursor: pointer; transition: background .15s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
 #btn-checkout:hover { background: var(--accent-dark); }
 #btn-checkout:disabled { background: #9ca3af; cursor: not-allowed; }
+.checkout-row { display: flex; gap: 8px; }
+.checkout-row #btn-checkout { flex: 1; }
+#btn-quick { flex: 1; padding: 10px 8px; font-size: 1rem; font-weight: 800; border-radius: 12px; margin-top: 10px;
+             background: #16a34a; color: #fff; border: none; cursor: pointer; transition: background .15s;
+             display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.15; }
+#btn-quick small { font-size: .7rem; font-weight: 600; opacity: .9; }
+#btn-quick:hover { background: #15803d; }
+#btn-quick:disabled { background: #9ca3af; cursor: not-allowed; }
 
 /* ── 購物車品項可編輯 ── */
 .cart-info-editable { cursor: pointer; }

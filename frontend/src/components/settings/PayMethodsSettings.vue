@@ -218,7 +218,8 @@ onMounted(load)
 
         <div class="form-text mb-3 mt-2">
           <b>現金找零</b>：勾選後 POS 顯示收現金額輸入欄與找零計算（現金類付款適用）。
-          未勾選則為純標籤付款（刷卡、第三方支付等）。
+          未勾選則為純標籤付款（刷卡、第三方支付等）。<br>
+          <b>預設付款方式</b>：排在最上面且啟用的付款方式，是結帳視窗的預設選項，也是 POS「快結」按鈕使用的方式（LINE Pay、全支付需掃碼，不能快結）。
         </div>
         <button class="btn btn-primary" :disabled="savingPay" @click="savePayMethods">
           <span v-if="savingPay" class="spinner-border spinner-border-sm me-1"></span>
