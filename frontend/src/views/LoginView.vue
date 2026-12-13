@@ -3,7 +3,7 @@
     <div class="login-card card shadow-sm p-4 wpx-380 mw-95vw">
       <div class="text-center mb-4">
         <i class="bi bi-shop text-primary fz-260"></i>
-        <h5 class="mt-2 mb-0 fw-bold">POS 收銀系統</h5>
+        <h5 class="mt-2 mb-0 fw-bold">後台管理</h5>
         <div class="text-muted small mt-1">請登入以繼續</div>
       </div>
 
@@ -56,8 +56,11 @@ async function submit() {
   errMsg.value  = ''
   loading.value = true
   try {
-    await auth.login(form.username, form.password, form.rememberMe)
-    const redirect = (route.query.redirect as string) || '/admin/dashboard'
+    const res = await auth.login(form.username, form.password, form.rememberMe)
+    // [P15] 收銀員一律回 POS；其他角色只接受導回後台頁面（避免被帶去任意網址）
+    if ((res?.role ?? auth.role) === 'cashier') return router.push('/pos')
+    const q = (route.query.redirect as string) || ''
+    const redirect = q.startsWith('/admin/') && !q.startsWith('/admin/login') ? q : '/admin/dashboard'
     router.push(redirect)
   } catch (e: any) {
     errMsg.value = e?.response?.data?.message ?? e?.message ?? '登入失敗，請確認帳號密碼'

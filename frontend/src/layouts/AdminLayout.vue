@@ -145,7 +145,7 @@ const visibleSections = computed(() =>
 // ── 監聽 401 未授權事件（由 api/index.ts 發出）────────
 function _onUnauthorized() {
   auth.logout()
-  router.push('/login')
+  router.push('/admin/login')
 }
 
 onMounted(async () => {
@@ -178,7 +178,7 @@ const roleColor = computed(() => ({
 
 function handleLogout() {
   auth.logout()
-  router.push('/login')
+  router.push('/admin/login')
 }
 </script>
 

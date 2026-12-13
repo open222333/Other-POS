@@ -30,14 +30,14 @@ let _queue: Array<(token: string) => void> = []
 /**
  * 401 後無法 refresh → 清除 token 並派送自定義事件。
  * 由 AdminLayout 或 App.vue 監聽 'app:unauthorized' 執行
- * router.push('/login')，避免 window.location.href 造成的
+ * router.push('/admin/login')，避免 window.location.href 造成的
  * 整頁重載迴圈。
  */
 function _handleUnauthorized() {
   localStorage.removeItem('token')
   localStorage.removeItem('refreshToken')
   // 若已在登入頁則不重複派送
-  if (window.location.pathname !== '/login') {
+  if (!window.location.pathname.endsWith('/login')) {
     window.dispatchEvent(new CustomEvent('app:unauthorized'))
   }
 }

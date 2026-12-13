@@ -6,8 +6,10 @@ const APP = 'POS'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/admin/dashboard' },
-    { path: '/login', component: () => import('@/views/LoginView.vue'), meta: { title: '登入' } },
+    // [P15] 員工打開網站或打錯網址都進 POS；後台用專屬登入網址，POS 不放後台入口
+    { path: '/', redirect: '/pos' },
+    { path: '/admin/login', component: () => import('@/views/LoginView.vue'), meta: { title: '後台登入' } },
+    { path: '/login', redirect: to => ({ path: '/admin/login', query: to.query }) },   // 舊書籤相容
 
     // ── Admin （需要登入）────────────────────────────────
     {
@@ -39,7 +41,7 @@ const router = createRouter({
     { path: '/order',    component: () => import('@/views/OrderView.vue'),    meta: { title: '顧客點餐' } },
 
     // ── 404 ─────────────────────────────────────────────
-    { path: '/:pathMatch(.*)*', redirect: '/admin/dashboard' },
+    { path: '/:pathMatch(.*)*', redirect: '/pos' },
   ],
 })
 
@@ -62,8 +64,10 @@ router.beforeEach(async to => {
 
   const auth = useAuthStore()
 
-  // 還沒有 token → 去登入
-  if (!auth.token) return '/login'
+  const toLogin = { path: '/admin/login', query: { redirect: to.fullPath } }
+
+  // 還沒有 token → 去後台登入（requiresAuth 只用在 /admin）
+  if (!auth.token) return toLogin
 
   // 有 token 但還沒拿到 /me 資料 → 先 fetchMe
   if (!auth.ready) {
@@ -71,9 +75,12 @@ router.beforeEach(async to => {
       await auth.fetchMe()
     } catch {
       auth.logout()
-      return '/login'
+      return toLogin
     }
   }
+
+  // [P15] 收銀員帳號不進後台，導回 POS
+  if (auth.role === 'cashier' && to.path.startsWith('/admin')) return '/pos'
 
   return true
 })
