@@ -25,30 +25,30 @@
 | 方法 | 路徑 | 說明 | Auth |
 |------|------|------|------|
 | GET | `/store/role/` | 列出所有店家角色範本 | admin |
-| POST | `/store/role/` | 新增店家角色 | admin |
-| PUT | `/store/role/<rid>` | 修改店家角色（非系統預設） | admin |
-| DELETE | `/store/role/<rid>` | 刪除店家角色 | admin |
-| GET | `/store/` | 列出所有分店 | admin |
+| POST | `/store/role/` | 新增店家角色 | admin（限總部） |
+| PUT | `/store/role/<rid>` | 修改店家角色（非系統預設） | admin（限總部） |
+| DELETE | `/store/role/<rid>` | 刪除店家角色 | admin（限總部） |
+| GET | `/store/` | 列出分店（店家 admin 只看到自己的店） | admin |
 | GET | `/store/mine` | 目前帳號可作業的店家（只回 `_id`／`name`／`code`；POS 顯示店名與記住裝置店家用） | JWT（任何角色） |
-| POST | `/store/` | 新增分店（自動建立預設菜單） | admin |
-| GET | `/store/<store_id>` | 取得單一分店 | admin |
-| PUT | `/store/<store_id>` | 修改分店資料 | admin |
-| DELETE | `/store/<store_id>` | 刪除分店 | admin |
-| GET | `/store/<store_id>/users` | 列出分店帳號 | admin |
-| POST | `/store/<store_id>/users` | 在分店下建立帳號 | admin |
+| POST | `/store/` | 新增分店（自動建立預設菜單） | admin（限總部） |
+| GET | `/store/<store_id>` | 取得單一分店（他店 404） | admin |
+| PUT | `/store/<store_id>` | 修改分店資料 | admin（限總部） |
+| DELETE | `/store/<store_id>` | 刪除分店 | admin（限總部） |
+| GET | `/store/<store_id>/users` | 列出分店帳號（他店 404） | admin |
+| POST | `/store/<store_id>/users` | 在分店下建立帳號（`role` 白名單且不可高於自己；他店 404） | admin |
 
 ## `/user` — 使用者管理
 
 | 方法 | 路徑 | 說明 | Auth |
 |------|------|------|------|
-| GET | `/user/` | 列出所有使用者 | admin |
-| POST | `/user/` | 新增使用者（role 由範本決定） | admin |
+| GET | `/user/`（店家 admin 只看得到本店帳號）| 列出所有使用者 | admin  |
+| POST | `/user/`（不可建立高於自己的角色；店家 admin 只能建本店帳號，防提權）| 新增使用者（role 由範本決定） | admin  |
 | PUT | `/user/<user_id>` | 修改密碼/範本/分店；自動同步 role | admin |
 | DELETE | `/user/<user_id>` | 刪除使用者（不可刪自己或鎖定帳號） | admin |
 | GET | `/user/templates/` | 列出使用者範本 | admin |
-| POST | `/user/templates/` | 新增範本 | admin |
-| PUT | `/user/templates/<tid>` | 修改範本；自動同步所有綁定使用者的 role | admin |
-| DELETE | `/user/templates/<tid>` | 刪除範本（系統預設不可刪） | admin |
+| POST | `/user/templates/` | 新增範本 | admin（限總部） |
+| PUT | `/user/templates/<tid>` | 修改範本；自動同步所有綁定使用者的 role | admin（限總部） |
+| DELETE | `/user/templates/<tid>` | 刪除範本（系統預設不可刪） | admin（限總部） |
 
 ## `/menu` — 菜單管理
 
@@ -92,13 +92,13 @@
 | GET | `/pos/sales/export` | 匯出銷售 CSV（streaming） | admin/operator/cashier |
 | POST | `/pos/sales/import` | 批次匯入歷史銷售 | admin |
 | GET | `/pos/sales/<sid>` | 取得單一銷售 | admin/operator/cashier |
-| POST | `/pos/sales/<sid>/refund` | 退款：改狀態 + LINE Pay / ZPay 退款 API | admin/operator |
+| POST | `/pos/sales/<sid>/refund` | 退款：改狀態 + LINE Pay / ZPay 退款 API；只能退本店的單（他店 404） | admin/operator |
 | GET | `/pos/payment-methods` | 取得 POS 付款方式清單 | JWT |
-| PUT | `/pos/payment-methods` | 更新付款方式清單 | admin |
+| PUT | `/pos/payment-methods` | 更新付款方式清單 | admin（限總部） |
 | GET | `/pos/linepay-settings` | 取得 LINE Pay 設定（secret 遮罩） | admin/operator |
-| PUT | `/pos/linepay-settings` | 更新 LINE Pay 設定 | admin |
+| PUT | `/pos/linepay-settings` | 更新 LINE Pay 設定 | admin（限總部） |
 | GET | `/pos/zpay-settings` | 取得全支付設定 | JWT |
-| PUT | `/pos/zpay-settings` | 更新全支付設定 | admin |
+| PUT | `/pos/zpay-settings` | 更新全支付設定 | admin（限總部） |
 | GET | `/pos/summary` | 銷售報表（日/週/月/年細分，以台灣時間分日）；另回 `hourly`（0–23 時營業額）、`top_items`（品項排行前 20）、`by_order_type`（訂單類型分布）[P10][P11] | admin/operator/cashier |
 
 ## `/customer-order` — 顧客點單
@@ -117,9 +117,9 @@
 | GET | `/customer-order/session` | 公開：驗證 session token，回傳桌號資訊 | 無 |
 | GET | `/customer-order/my-orders` | 顧客查本桌今日訂單（`?token=SESSION&v=上次 version`；前端每 5 秒輪詢；資料未變回 `unchanged`；桌況結束回 `closed: true`，一律 200）。2026-12-13 取代 SSE `/customer-stream` | 無（session token） |
 | DELETE | `/customer-order/session/<table_no>` | 管理：手動關閉桌次（顧客頁下次輪詢顯示結束畫面） | admin/operator |
-| GET | `/customer-order/tokens` | 管理：取得所有桌號 QR token + session 狀態 | admin |
-| POST | `/customer-order/tokens/refresh` | 管理：重新產生所有桌號 token | admin |
-| PUT | `/customer-order/tokens/tables` | 管理：新增/修改/刪除/停用桌號 | admin |
+| GET | `/customer-order/tokens` | 管理：取得所有桌號 QR token + session 狀態 | admin（限總部） |
+| POST | `/customer-order/tokens/refresh` | 管理：重新產生所有桌號 token | admin（限總部） |
+| PUT | `/customer-order/tokens/tables` | 管理：新增/修改/刪除/停用桌號 | admin（限總部） |
 
 ## `/delivery` — 外送平台
 
@@ -179,5 +179,5 @@
 
 | 方法 | 路徑 | 說明 | Auth |
 |------|------|------|------|
-| GET | `/settings/` | 取得全部系統設定（key-value dict） | JWT |
-| PUT | `/settings/` | 批次更新系統設定 | admin |
+| GET | `/settings/` | 取得一般系統設定（白名單 key；金流／發票金鑰與 QR token 一律不輸出） | JWT |
+| PUT | `/settings/` | 批次更新系統設定 | admin（限總部） |

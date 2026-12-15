@@ -73,11 +73,11 @@
 | # | 項目 | 說明 |
 |---|---|---|
 | ~~N5~~ | ~~死程式碼／未用套件~~（✅ 2026-12-12 完成，見 FIXES.md） | `src/mysql.py`（PyMySQL 連線池）全專案無任何 import；`requirements.txt` 的 `fake-useragent`、`opencv-python-headless`（~90MB）、`PyMySQL` 三個套件同樣無任何 import。專案純用 MongoDB（CLAUDE.md 從未提及 MySQL），這是留下的樣板殘留，拖慢 build 並放大 image 體積。建議：刪除 `src/mysql.py`、`conf/config.ini(.default)` 的 `[MYSQL]` 區段、三個套件 |
-| N6 | 無健康檢查端點與容器 healthcheck | 專案無 `/health`／`/healthz` 端點；`docker-compose.api.yml`／`docker-compose.nginx.yml` 的 api、nginx、redis 服務都沒 healthcheck（只有 N1 新增的 mongo 有），`depends_on` 也沒用 `condition: service_healthy`，服務未就緒時仍可能被路由進來（nginx → api 502） |
-| N7 | nginx 安全 headers 不完整 | `conf/nginx/conf.d/default.conf.{cloudflare,https-letsencrypt}.template` 的 HSTS header **已寫好但被註解掉**；全站缺 X-Frame-Options / X-Content-Type-Options / Referrer-Policy。已驗證閒置的靜態資源快取、gzip 皆正確，僅安全 header 這塊缺 |
+| ~~N6~~ | ~~無健康檢查端點與容器 healthcheck~~（✅ 2026-12-13：`/healthz`＋api／redis／nginx healthcheck） | 專案無 `/health`／`/healthz` 端點；`docker-compose.api.yml`／`docker-compose.nginx.yml` 的 api、nginx、redis 服務都沒 healthcheck（只有 N1 新增的 mongo 有），`depends_on` 也沒用 `condition: service_healthy`，服務未就緒時仍可能被路由進來（nginx → api 502） |
+| ~~N7~~ | ~~nginx 安全 headers 不完整~~（✅ 2026-12-13：`conf/nginx/snippets/`，HTTPS 啟用 HSTS 1 年） | `conf/nginx/conf.d/default.conf.{cloudflare,https-letsencrypt}.template` 的 HSTS header **已寫好但被註解掉**；全站缺 X-Frame-Options / X-Content-Type-Options / Referrer-Policy。已驗證閒置的靜態資源快取、gzip 皆正確，僅安全 header 這塊缺 |
 | ~~N8~~ | ~~api 容器無資源限制~~（✅ 2026-10-08 完成） | `docker-compose.api.yml` 已加 `deploy.resources`（預設 512m，`API_MEM_LIMIT` 可調），同批完成 gunicorn 少程序多執行緒與匯出串流，見 `docs/FIXES.md` |
-| N9 | 死的日誌檔設定 | `src/__init__.py` 的 `LOG_PATH`（建立 `logs/` 資料夾）與對應的 docker volume mount，目前完全沒有 FileHandler 寫入——gunicorn 的 `accesslog/errorlog='-'` 輸出到 stdout（Docker 慣例，這部分正確），但 `logs/` 資料夾本身從未被使用，屬死設定，可清除或補上實際用途 |
-| N10 | 金流／webhook 模組零測試覆蓋（**delivery 已完成 2026-07-17；invoice 已完成 2026-10-24，`tests/unit/test_invoice.py`**） | ~~`delivery`~~ 已補 `tests/unit/test_delivery.py` 22 條（webhook 歸屬/自動接單、對應解析三層順序、linked_products 跨倉扣庫存、庫存不足、防重複、API 權限），並同批完成 view 拆分（`app/delivery/views/` 套件）與菜單品項對應功能。**尚缺**：`invoice`（598 行 view + 132 行 model，ECPay 電子發票開立/作廢）、`analytics`（240 行，儀表板統計）仍無測試，invoice 涉稅務合規，風險最高 |
+| ~~N9~~ | ~~死的日誌檔設定~~（✅ 2026-12-13：移除 LOG_PATH／LOG_FILE_DISABLE 與 api logs 掛載，LOG_LEVEL 生效） | `src/__init__.py` 的 `LOG_PATH`（建立 `logs/` 資料夾）與對應的 docker volume mount，目前完全沒有 FileHandler 寫入——gunicorn 的 `accesslog/errorlog='-'` 輸出到 stdout（Docker 慣例，這部分正確），但 `logs/` 資料夾本身從未被使用，屬死設定，可清除或補上實際用途 |
+| ~~N10~~ | 金流／webhook 模組零測試覆蓋（✅ 2026-12-13 analytics 已補 `tests/unit/test_analytics.py`；**delivery 已完成 2026-07-17；invoice 已完成 2026-10-24，`tests/unit/test_invoice.py`**） | ~~`delivery`~~ 已補 `tests/unit/test_delivery.py` 22 條（webhook 歸屬/自動接單、對應解析三層順序、linked_products 跨倉扣庫存、庫存不足、防重複、API 權限），並同批完成 view 拆分（`app/delivery/views/` 套件）與菜單品項對應功能。**尚缺**：`invoice`（598 行 view + 132 行 model，ECPay 電子發票開立/作廢）、`analytics`（240 行，儀表板統計）仍無測試，invoice 涉稅務合規，風險最高 |
 
 **查證後排除的疑似項目**（避免誤導，記錄於此供参考）：
 - ~~JWT secret（`conf/flask.json`）被提交進 git~~ — 已用 `git ls-files` 與 `git check-ignore` 驗證，該檔案有被 `conf/.gitignore` 正確排除，**不是真實問題**
@@ -119,7 +119,7 @@
 |---|---|---|---|
 | ~~D5~~ | ~~SSE 長連線佔用請求執行緒且無心跳~~（✅ 2026-10-24 心跳完成；✅ 2026-12-13 顧客點餐頁改輪詢 `/my-orders`，不再佔長連線；廚房看板仍為 SSE，台數少可接受） | `app/customer_order/view.py` `stream_orders`、`customer_stream` | 每支顧客手機、每台廚房看板固定佔一條 gthread（全站預設 2 程序 × 4 執行緒 = 8）；只在資料變動時寫出、無心跳，客人關頁後偵測不到斷線，需等該桌有變動或結帳才釋放。**數桌客人同時在線即可佔滿執行緒，後台與 POS 請求排隊卡住**。短期：每 15 秒送 `: ping` 心跳讓斷線可被偵測；長期：SSE 拆到獨立 async/gevent 服務或改 Redis pub/sub |
 | D6 | 庫位（location）只做一半 | `src/models/pos.py` 結帳扣庫與回滾、`app/inventory/view.py` adjust | 僅盤點會寫入 `location_id`，入庫/出庫/POS/外送皆忽略。扣庫只找「同商品同倉、單筆數量足夠」的任一列，庫存分散於多庫位時總量足夠仍判定不足；結帳失敗回滾的 `update_one` 未指定庫位，**可能補到其他庫位列**。建議：決定庫位是否為正式功能——是則各流程補齊並以總量判斷、回滾依實際扣減列；否則移除庫位維度 |
-| D7 | 銷售／外送單號隨機產生（🔶 2026-12-12 POS 已改連號；外送單號仍隨機） | `src/models/pos.py` `_gen_order_no`、`src/models/delivery.py` `_gen_order_no` | 「日期＋4 碼隨機」，無唯一索引、非連號，不利對帳與稽核；已有 `counters` 連號機制但僅用於出入庫與點單。建議：改用 `counters` 產生連號並加 `order_no` 唯一索引 |
+| D7 | 銷售／外送單號隨機產生（✅ 2026-12-12 POS、2026-12-13 外送皆改當日連號） | `src/models/pos.py` `_gen_order_no`、`src/models/delivery.py` `_gen_order_no` | 「日期＋4 碼隨機」，無唯一索引、非連號，不利對帳與稽核；已有 `counters` 連號機制但僅用於出入庫與點單。建議：改用 `counters` 產生連號並加 `order_no` 唯一索引 |
 | D8 | 每店設定兩套存法 | `delivery_settings`（專屬 collection）vs `system_settings`（`invoice_settings_{store_id}` 等字串拼接 key） | 驗證、遷移、店家隔離需各寫一套。建議：每店設定統一為專屬 collection（`store_id` + 類型），全域設定才留在 `system_settings` |
 
 **建議順序**：D1、D2（庫存與營收長期失真）→ D5 心跳（改動小、營業尖峰即會發生）→ D3、D4（稅務與日結）→ D6–D8。

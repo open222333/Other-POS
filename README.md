@@ -1481,9 +1481,7 @@ from src.permissions import require_role
 | 區塊 | 參數 | 說明 | 預設值 |
 |---|---|---|---|
 | `[LOG]` | `LOG_DISABLE` | 關閉 log（1=關閉） | `False` |
-| | `LOG_PATH` | log 目錄 | `logs` |
 | | `LOG_LEVEL` | 等級 DEBUG/INFO/WARNING/ERROR | `WARNING` |
-| | `LOG_FILE_DISABLE` | 關閉寫入檔案 | `False` |
 | `[SETTING]` | `ADMIN_TITLE` | 後台頁面標題 | `POS 收銀系統` |
 | `[MONGO]` | `MONGO_URI` | MongoDB 連線 URI | `mongodb://localhost:27017` |
 | | `MONGO_DB` | 資料庫名稱 | `wms` |
@@ -1565,7 +1563,6 @@ from src.permissions import require_role
 |---|---|
 | 無健康檢查端點 | 無 `/health`／`/healthz`；api/nginx/redis 服務的 `docker-compose.*.yml` 無 `healthcheck`（僅 mongo 有），服務未就緒時仍可能被路由進來 |
 | nginx 安全 headers 不完整 | HSTS 已寫好但被註解掉；全站缺 X-Frame-Options / X-Content-Type-Options / Referrer-Policy |
-| `logs/` 資料夾為死設定 | `LOG_PATH` 建立資料夾但從未被 FileHandler 寫入；gunicorn 已正確輸出至 stdout |
 | `invoice`／`analytics` 模組零測試覆蓋 | `delivery` 已補測試（2026-07-17），`invoice`（ECPay 開立/作廢）與 `analytics`（儀表板統計）仍無對應測試；`invoice` 涉稅務合規，風險最高 |
 | SSE 改 MongoDB Change Streams | 需 replica set；現行 2 秒輪詢已有去重與筆數上限，非急迫 |
 | 大列表虛擬滾動 | 待單列表資料量 >1000 筆時再處理（PosSalesView / LogsView） |

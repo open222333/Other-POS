@@ -4,8 +4,8 @@
 
 | 路由 | 檔案 | 功能 |
 |------|------|------|
-| `/login` | `LoginView.vue` | 帳密登入，JWT access token（8h）+ refresh token（30d） |
-| `/pos` | `PosView.vue` | POS 收銀台（PWA，橫向），支援 LINE Pay / ZPay / 現金 / 刷卡。依登入帳號的店家自動帶入該店菜單：單店帳號只顯示店名；總部帳號可切換店家；同店多份菜單才出現菜單選單（預設選系統預設菜單） |
+| `/admin/login` | `LoginView.vue` | 後台登入（P15），JWT access token（8h）+ refresh token（30d）；登入後只導回 `/admin/*`，收銀員導回 POS。舊網址 `/login` 轉到此頁；`/` 與找不到的網址導向 `/pos` |
+| `/pos` | `PosView.vue` | POS 收銀台（PWA，橫向；不需先登入：未登入顯示這台裝置上次的店家菜單、點品項跳出 POS 內登入 [P14]；先選訂單類型才能點餐 [P11]；快結 [P8]；銷售記錄可整筆退款與看今日統計 [P9][P10]），支援 LINE Pay / ZPay / 現金 / 刷卡。依登入帳號的店家自動帶入該店菜單：單店帳號只顯示店名；總部帳號可切換店家；同店多份菜單才出現菜單選單（預設選系統預設菜單） |
 | `/kitchen` | `KitchenView.vue` | 備餐顯示（SSE 即時），無需登入 |
 | `/order` | `OrderView.vue` | 顧客點餐頁（掃 QR 進入），session token 驗證桌號 |
 
@@ -20,7 +20,7 @@
 | `/admin/dashboard` | `DashboardView.vue` | 營業概況：日/週/月/年營業額、單數、客單價、退款、來源分布、熱銷品項、近期銷售、待處理掃碼/外送訂單 |
 | `/admin/cust-orders` | `CustOrdersView.vue` | 顧客訂單管理，SSE 即時推送，狀態流轉自動產生 POS 單 |
 | `/admin/pos-sales` | `PosSalesView.vue` | POS 銷售紀錄，CSV 匯出/匯入，退款 |
-| `/admin/pos-report` | `PosReportView.vue` | POS 銷售報表，日/週/月/年圖表 |
+| `/admin/pos-report` | `PosReportView.vue` | POS 銷售報表，日/週/月/年（台灣時間分日）＋每小時營業額、品項排行、訂單類型 [P10][P11] |
 | `/admin/menus` | `MenusView.vue` | 菜單全功能編輯：菜單/分類/選項組/品項，JSON 匯出/匯入 |
 | `/admin/delivery-orders` | `DeliveryOrdersView.vue` | 外送平台訂單（UberEats / foodpanda），狀態管理 |
 | `/admin/delivery-settings` | `DeliverySettingsView.vue` | 外送平台設定（兩個 Tab）：店家設定（啟用/自動接單/平台店家代號/綁定模板）、品項對應模板 CRUD（每個平台品項對應一個菜單品項；舊版產品對應會標示為無效） |

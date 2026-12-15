@@ -2,6 +2,29 @@
 
 > **Other-POS 注意**：本檔沿用自 Python-ERP_WMS，提到產品、倉庫、庫存、出入庫的條目是 WMS 版的歷史紀錄，那些模組在本專案已移除。
 
+## 2026-12-15 資安：金鑰外流、跨店退款、帳號提權、全域設定；全支付結帳
+
+| 檔案 | 問題 | 修復說明 |
+|---|---|---|
+| `app/settings/view.py` | `GET /settings/` 原樣輸出全部系統設定，任何登入帳號（含收銀員、他店帳號）都讀得到 LINE Pay／全支付／ECPay 金鑰與全部桌號 QR token | 改白名單輸出（`READABLE_SETTINGS_KEYS`）；金鑰只走已遮罩的專用端點，QR token 只走 `/customer-order/tokens`。`tests/unit/test_settings_security.py` |
+| `src/services/pos_service.py`、`app/pos/view.py` | POS 退款只用 `_id` 搶佔，A 店帳號拿到 B 店銷售 ID 就能退款（並實際呼叫第三方退款）；P9 前台退款上線後更易發生 | 搶佔條件加入店家範圍，他店 404。`test_store_isolation_api.py::TestPosRefundIsolation` |
+| `app/user/view.py`、`app/store/view.py`、`src/permissions.py` | 使用者、分店、模板管理只檢查 admin：店家 admin 可管理他店帳號、建立未綁店（＝總部權限）帳號；`POST /store/<id>/users` 直接採用 body 的 role（可送 super_admin）；改模板角色會同步所有店家 | 新增 `can_assign_role`（不可高於自己，super_admin 只有 super_admin 能指派）、`can_manage_store_ids`（店家帳號只能管理綁定店家全在自己範圍內的帳號）；分店、店家角色、模板寫入 `@require_hq`；分店列表／單筆／帳號依店家過濾。`tests/unit/test_account_isolation.py` |
+| `app/settings/view.py`、`app/pos/view.py`、`app/customer_order/view.py`、`frontend/src/stores/auth.ts` | 全域設定（`PUT /settings/`、付款方式、LINE Pay／全支付金鑰、QR token）店家 admin 就能改；管理員在 POS 切換店家會寫入全域 `pos_default_store_id`，改掉所有人的預設店家 | 上述寫入加 `@require_hq`；POS 作業店家改記在裝置 localStorage |
+| `frontend/src/components/pos/usePosPayment.ts`、`src/services/pos_service.py` | 全支付條碼送在 `linepay_key`，後端讀 `zpay_code`，**全支付結帳一律失敗** | 前端依付款方式送對應欄位（`salePayload.ts`），後端兩者都接受；`tests/unit/test_pos_thirdparty_pay.py`（假 provider） |
+| `frontend/src/views/PosView.vue` | 快結成交不會開發票，也沒有任何提示 | 快結等同付款視窗預設的「不開立」；啟用發票時按鈕顯示「不開發票」、成交提示註明。一般結帳與快結共用 `buildSaleItems` |
+
+## 2026-12-13 門市功能與維運（P4–P15、N6–N10）實作中發現的問題
+
+功能本身記在 `docs/POS_STANDALONE_PLAN.md`、`docs/OPTIMIZATION_REPORT.md`；以下為過程中發現並修正的既有問題。
+
+| 檔案 | 問題 | 修復說明 |
+|---|---|---|
+| `app/store/view.py`、`app/invoice/view.py`、`frontend/src/stores/auth.ts`、`views/PosView.vue` | 收銀員、店長讀 `GET /store/`、`GET /invoice/settings` 被擋（限 admin／店長）：POS 沒有店名、未登入時記不住裝置店家；**收銀員結帳後發票一律不會自動開立** | 新增 `GET /store/mine`（只回自己的店）、`GET /invoice/pos-flags`（只回 enabled／auto_issue）。瀏覽器端對端測試發現 |
+| `app/analytics/view.py` | 外送單未對應菜單時 `menu_item_name` 為空字串，熱銷排行顯示成「（未命名）」 | 空字串也退回平台品名；`tests/unit/test_analytics.py` |
+| `frontend/src/components/menus/OptionGroupModal.vue` | 編輯選項組存檔時沒帶選項 `_id`，每次存檔所有選項都換新 ID | 送出時保留原 ID |
+| `frontend/src/api/index.ts` | 登入帳密錯誤的 401 被攔截器當成登入過期，派送未授權事件 | `/auth/login` 不走過期處理 |
+| `src/models/menu.py` | 品項的客製化順序依「勾選先後」，無法統一調整 | 改依菜單選項組順序（P5 可上下移） |
+
 ## 2026-12-13 顧客點餐頁改輪詢、前端型別檢查歸零
 
 | 檔案 | 問題 | 修復說明 |
