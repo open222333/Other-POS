@@ -4,7 +4,8 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from src.models.user import User, ROLES
 from src.models.user_template import UserTemplate
-from src.permissions import require_role
+from src.permissions import (require_role, require_hq, can_assign_role, can_manage_store_ids,
+                             is_hq)
 
 app_user = Blueprint('app_user', __name__)
 
@@ -17,7 +18,16 @@ app_user = Blueprint('app_user', __name__)
 @jwt_required()
 @require_role('admin')
 def list_users():
-    return jsonify({'success': True, 'data': User.find_all()})
+    users = User.find_all()
+    if not is_hq():   # [SEC] 店家帳號只看得到綁定店家全在自己範圍內的帳號
+        users = [u for u in users if can_manage_store_ids(u.get('store_ids'))]
+    return jsonify({'success': True, 'data': users})
+
+
+def _target_manageable(oid) -> bool:
+    """[SEC] 目標帳號是否在呼叫者可管理範圍內（他店／總部帳號對店家帳號一律視為不存在）"""
+    doc = User._col().find_one({'_id': oid}, {'store_ids': 1})
+    return bool(doc) and can_manage_store_ids([str(s) for s in doc.get('store_ids') or []])
 
 
 @app_user.route('/', methods=['POST'])
@@ -45,6 +55,11 @@ def create_user():
     if not tmpl:
         return jsonify({'success': False, 'message': '使用者模板不存在'}), 404
     role = tmpl.get('role', 'viewer')
+    # [SEC] 不能建立比自己高的角色；店家帳號只能建立綁在自己店家的帳號（不綁店＝總部權限）
+    if not can_assign_role(role):
+        return jsonify({'success': False, 'message': '不能建立比自己權限高的帳號'}), 403
+    if not can_manage_store_ids(store_ids):
+        return jsonify({'success': False, 'message': '只能建立綁定自己店家的帳號'}), 403
 
     if User.find_by_username(username):
         return jsonify({'success': False, 'message': '使用者已存在'}), 409
@@ -75,6 +90,8 @@ def update_user(user_id):
     target = User._col().find_one({'_id': oid}, {'username': 1, 'locked': 1})
     if target and target.get('locked'):
         return jsonify({'success': False, 'message': f'系統帳號「{target["username"]}」不可修改'}), 403
+    if not _target_manageable(oid):
+        return jsonify({'success': False, 'message': '使用者不存在'}), 404
 
     password = data.get('password') or None
     role     = None  # 角色由模板決定，不接受直接設定
@@ -98,6 +115,10 @@ def update_user(user_id):
         if not tmpl:
             return jsonify({'success': False, 'message': '使用者模板不存在'}), 404
         role = tmpl.get('role')
+        if not can_assign_role(role):
+            return jsonify({'success': False, 'message': '不能指派比自己權限高的角色'}), 403
+    if store_ids is not _UNSET and not can_manage_store_ids(store_ids):
+        return jsonify({'success': False, 'message': '只能指派自己範圍內的店家'}), 403
 
     if not password and template_id is _UNSET and store_ids is _UNSET:
         return jsonify({'success': False, 'message': '請提供至少一個更新欄位'}), 400
@@ -125,6 +146,8 @@ def delete_user(user_id):
     target = User._col().find_one({'_id': oid}, {'username': 1, 'locked': 1})
     if target and target.get('locked'):
         return jsonify({'success': False, 'message': f'系統帳號「{target["username"]}」不可刪除'}), 403
+    if not _target_manageable(oid):
+        return jsonify({'success': False, 'message': '使用者不存在'}), 404
 
     if not User.delete(user_id):
         return jsonify({'success': False, 'message': '使用者不存在'}), 404
@@ -147,6 +170,7 @@ def list_templates():
 @app_user.route('/templates/', methods=['POST'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 模板全店共用，改角色會同步到所有店家的帳號
 def create_template():
     """新增使用者模板"""
     data = request.get_json(silent=True) or {}
@@ -157,6 +181,8 @@ def create_template():
     role = data.get('role', 'viewer')
     if role not in ROLES:
         return jsonify({'success': False, 'message': f'無效的角色，可用值：{", ".join(ROLES)}'}), 400
+    if not can_assign_role(role):
+        return jsonify({'success': False, 'message': '不能建立比自己權限高的模板'}), 403
 
     tid = UserTemplate.create(
         name=name,
@@ -170,6 +196,7 @@ def create_template():
 @app_user.route('/templates/<tid>', methods=['PUT'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 模板全店共用，改角色會同步到所有店家的帳號
 def update_template(tid):
     """更新使用者模板；若角色有變更，自動同步所有指派此模板的使用者"""
     data = request.get_json(silent=True) or {}
@@ -185,6 +212,8 @@ def update_template(tid):
 
     if role is not None and role not in ROLES:
         return jsonify({'success': False, 'message': f'無效的角色，可用值：{", ".join(ROLES)}'}), 400
+    if role is not None and not can_assign_role(role):
+        return jsonify({'success': False, 'message': '不能指派比自己權限高的角色'}), 403
 
     if name is None and description is None and role is None and pages_enabled is None:
         return jsonify({'success': False, 'message': '請提供至少一個更新欄位'}), 400
@@ -204,6 +233,7 @@ def update_template(tid):
 @app_user.route('/templates/<tid>', methods=['DELETE'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 模板全店共用，改角色會同步到所有店家的帳號
 def delete_template(tid):
     """刪除使用者模板（系統預設模板不可刪除）"""
     result = UserTemplate.delete(tid)

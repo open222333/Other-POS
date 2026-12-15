@@ -46,7 +46,7 @@ from src.models.settings import SystemSettings
 from src.cache import cached_json  # [OPT-N3] 菜單 payload Redis 快取
 from src.models.log import Log
 from app.extensions import limiter
-from src.permissions import (require_role, get_store_filter, get_current_store_id,
+from src.permissions import (require_role, require_hq, get_store_filter, get_current_store_id,
                              store_filter_from_claims)
 
 # [D5] 廚房 SSE：每 2 秒檢查資料；資料沒變時每 15 秒送一次心跳註解（': ping'）。
@@ -618,6 +618,7 @@ def close_table_session(table_no):
 @app_customer_order.route('/tokens', methods=['GET'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] QR 桌號 token 全系統共用，限總部
 def get_qr_tokens():
     """取得所有桌位 token、TTL 設定與上次刷新時間，附帶各桌目前 session 狀態"""
     tokens      = SystemSettings.get('table_tokens', {})
@@ -651,6 +652,7 @@ def get_qr_tokens():
 @app_customer_order.route('/tokens/refresh', methods=['POST'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] QR 桌號 token 全系統共用，限總部
 def refresh_qr_tokens():
     """
     重產所有桌位 token，可同時更新 TTL。
@@ -686,6 +688,7 @@ def refresh_qr_tokens():
 @app_customer_order.route('/tokens/tables', methods=['PUT'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] QR 桌號 token 全系統共用，限總部
 def update_qr_tables():
     """
     新增/修改/刪除/開關桌位。

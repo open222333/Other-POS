@@ -3,6 +3,9 @@ import { defineStore } from 'pinia'
 import http from '@/api'
 import type { Role, MeResponse, Store } from '@/types'
 
+// 這台裝置的作業店家（與 POS 未登入時顯示的店家共用同一個 key）
+const DEVICE_STORE_KEY = 'pos_last_store_id'
+
 export const useAuthStore = defineStore('auth', () => {
   // ── state ──────────────────────────────────────────────
   const token        = ref<string | null>(localStorage.getItem('token'))
@@ -77,26 +80,28 @@ export const useAuthStore = defineStore('auth', () => {
           : all   // super_admin 可看全部
       }
 
-      // 以 pos_default_store_id 設定為目前作業店家
-      if (settingsRes.status === 'fulfilled') {
-        const posStoreId: string | null = settingsRes.value.data.data?.pos_default_store_id ?? null
-        if (posStoreId && storeList.value.some(s => s._id === posStoreId)) {
-          activeStoreId.value = posStoreId
-        } else if (storeList.value.length > 0) {
-          activeStoreId.value = storeList.value[0]._id
-        }
-      }
+      // 作業店家：這台裝置上次選的店 → 系統預設店家 → 第一家
+      const has = (id: string | null) => !!id && storeList.value.some(s => s._id === id)
+      let deviceStoreId: string | null = null
+      try { deviceStoreId = localStorage.getItem(DEVICE_STORE_KEY) } catch { /* 無痕模式等 */ }
+      const posStoreId: string | null = settingsRes.status === 'fulfilled'
+        ? (settingsRes.value.data.data?.pos_default_store_id ?? null) : null
+      if (has(deviceStoreId))            activeStoreId.value = deviceStoreId
+      else if (has(posStoreId))          activeStoreId.value = posStoreId
+      else if (storeList.value.length)   activeStoreId.value = storeList.value[0]._id
     } finally {
       ready.value = true
     }
   }
 
-  /** 切換作業店家（管理員：同時儲存至系統設定） */
+  /**
+   * 切換作業店家：只記在這台裝置（localStorage）。
+   * [SEC] 原本管理員切換時會寫入全域的 pos_default_store_id，等於改掉所有人的預設店家；
+   * 全域預設店家改由總部在「系統設定」設定。
+   */
   async function setActiveStore(id: string) {
     activeStoreId.value = id
-    if (isAdmin.value) {
-      await http.put('/settings/', { pos_default_store_id: id || null })
-    }
+    try { localStorage.setItem(DEVICE_STORE_KEY, id) } catch { /* 無痕模式等 */ }
   }
 
   function logout() {

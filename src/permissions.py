@@ -90,6 +90,33 @@ def store_allowed(store_id) -> bool:
         return False
 
 
+def can_assign_role(role: str) -> bool:
+    """[SEC] 只能指派不高於自己的角色；super_admin 只有 super_admin 能指派；未知角色一律拒絕"""
+    if role not in ROLE_LEVELS:
+        return False
+    mine = get_jwt().get('role', 'viewer')
+    if role == 'super_admin':
+        return mine == 'super_admin'
+    return ROLE_LEVELS[role] <= ROLE_LEVELS.get(mine, 0)
+
+
+def can_manage_store_ids(store_ids) -> bool:
+    """
+    [SEC] 店家帳號只能管理「綁定店家全在自己範圍內、且至少綁一家店」的帳號。
+    沒有綁店家的帳號等於總部權限，店家帳號不可建立或管理。總部帳號不限。
+    """
+    oids = allowed_store_ids()
+    if oids is None:
+        return True
+    ids = [s for s in (store_ids or []) if s]
+    if not ids:
+        return False
+    try:
+        return all(ObjectId(str(s)) in oids for s in ids)
+    except Exception:
+        return False
+
+
 def get_current_store_id() -> str | None:
     """回傳目前登入帳號的第一個 store_id 字串，總部帳號回傳 None。
     供需要寫入單一 store_id 的資源建立使用（菜單、POS 銷售）。

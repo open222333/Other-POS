@@ -5,7 +5,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from src.models.settings import SystemSettings
 from src.models.log import Log
-from src.permissions import require_role
+from src.permissions import require_role, require_hq
 
 app_settings = Blueprint('app_settings', __name__)
 
@@ -44,6 +44,7 @@ def get_settings():
 @app_settings.route('/', methods=['PUT'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 全系統共用設定，限總部（CLAUDE.md 多店家硬規則）
 def update_settings():
     """
     批次更新系統設定（僅限 admin）

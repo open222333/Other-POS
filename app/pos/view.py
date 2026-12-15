@@ -28,7 +28,7 @@ from src.models.pos import PosOrder
 from src.models.log import Log
 from src.schemas.base import validate_payload  # [REFACTOR] pydantic 驗證層
 from src.schemas.domain import PosCheckout
-from src.permissions import require_role, get_store_filter
+from src.permissions import require_role, require_hq, get_store_filter
 # [REFACTOR] 狀態字串改由 src/constants.py 統一管理
 from src.constants import PosOrderStatus
 from src.timeutil import local_today_str, local_to_utc, local_date_range_to_utc
@@ -463,6 +463,7 @@ def get_payment_methods():
 @app_pos.route('/payment-methods', methods=['PUT'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 全系統共用設定，限總部（CLAUDE.md 多店家硬規則）
 def update_payment_methods():
     """更新 POS 付款方式（僅限 admin）"""
     from src.models.settings import SystemSettings
@@ -520,6 +521,7 @@ def get_linepay_settings():
 @app_pos.route('/linepay-settings', methods=['PUT'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 全系統共用設定，限總部（CLAUDE.md 多店家硬規則）
 def update_linepay_settings():
     """
     更新 LINE Pay 設定（僅限 admin）
@@ -586,6 +588,7 @@ def get_zpay_settings():
 @app_pos.route('/zpay-settings', methods=['PUT'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 全系統共用設定，限總部（CLAUDE.md 多店家硬規則）
 def update_zpay_settings():
     """更新全支付設定（僅限 admin）"""
     from src.models.settings import SystemSettings

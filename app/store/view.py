@@ -4,7 +4,7 @@ from src.models.store import Store
 from src.models.store_role import StoreRole
 from src.models.menu import Menu
 from src.models.user import User
-from src.permissions import require_role
+from src.permissions import require_role, require_hq, store_allowed, can_assign_role, is_hq
 
 app_store = Blueprint('store', __name__)
 
@@ -21,6 +21,7 @@ def list_store_roles():
 @app_store.route('/role/', methods=['POST'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 分店與店家角色為全系統資料，限總部
 def create_store_role():
     data = request.get_json(silent=True) or {}
     name = (data.get('name') or '').strip()
@@ -33,6 +34,7 @@ def create_store_role():
 @app_store.route('/role/<rid>', methods=['PUT'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 分店與店家角色為全系統資料，限總部
 def update_store_role(rid):
     role = StoreRole.find_by_id(rid)
     if not role:
@@ -47,6 +49,7 @@ def update_store_role(rid):
 @app_store.route('/role/<rid>', methods=['DELETE'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 分店與店家角色為全系統資料，限總部
 def delete_store_role(rid):
     role = StoreRole.find_by_id(rid)
     if not role:
@@ -81,12 +84,16 @@ def my_stores():
 @jwt_required()
 @require_role('admin')
 def list_stores():
-    return jsonify({'success': True, 'data': Store.find_all()})
+    stores = Store.find_all()
+    if not is_hq():   # [SEC] 店家 admin 只看得到自己的店
+        stores = [s for s in stores if store_allowed(s['_id'])]
+    return jsonify({'success': True, 'data': stores})
 
 
 @app_store.route('/', methods=['POST'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 分店與店家角色為全系統資料，限總部
 def create_store():
     data = request.get_json(silent=True) or {}
     name = (data.get('name') or '').strip()
@@ -104,7 +111,12 @@ def create_store():
 @jwt_required()
 @require_role('admin')
 def get_store(store_id):
-    store = Store.find_by_id(store_id)
+    if not store_allowed(store_id):
+        return jsonify({'success': False, 'message': '店家不存在'}), 404
+    try:
+        store = Store.find_by_id(store_id)
+    except Exception:
+        store = None
     if not store:
         return jsonify({'success': False, 'message': '店家不存在'}), 404
     return jsonify({'success': True, 'data': store})
@@ -113,6 +125,7 @@ def get_store(store_id):
 @app_store.route('/<store_id>', methods=['PUT'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 分店與店家角色為全系統資料，限總部
 def update_store(store_id):
     data = request.get_json(silent=True) or {}
     new_code = (data.get('code') or '').strip()
@@ -133,6 +146,7 @@ def update_store(store_id):
 @app_store.route('/<store_id>', methods=['DELETE'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 分店與店家角色為全系統資料，限總部
 def delete_store(store_id):
     if not Store.delete(store_id):
         return jsonify({'success': False, 'message': '店家不存在'}), 404
@@ -145,6 +159,8 @@ def delete_store(store_id):
 @jwt_required()
 @require_role('admin')
 def list_store_users(store_id):
+    if not store_allowed(store_id):
+        return jsonify({'success': False, 'message': '店家不存在'}), 404
     users = User.find_by_store(store_id)
     return jsonify({'success': True, 'data': users})
 
@@ -153,13 +169,22 @@ def list_store_users(store_id):
 @jwt_required()
 @require_role('admin')
 def create_store_user(store_id):
-    if not Store.find_by_id(store_id):
+    if not store_allowed(store_id):
+        return jsonify({'success': False, 'message': '店家不存在'}), 404
+    try:
+        exists = Store.find_by_id(store_id)
+    except Exception:
+        exists = None
+    if not exists:
         return jsonify({'success': False, 'message': '店家不存在'}), 404
 
     data = request.get_json(silent=True) or {}
     username = (data.get('username') or '').strip()
     password = data.get('password', '')
     role     = data.get('role', 'admin')
+    # [SEC] 原本直接採用 body 的 role，送 super_admin 也會收：改為白名單＋不可高於自己
+    if not can_assign_role(role):
+        return jsonify({'success': False, 'message': '角色無效或高於自己的權限'}), 403
 
     if not username or not password:
         return jsonify({'success': False, 'message': 'username 或 password 不得為空'}), 400
