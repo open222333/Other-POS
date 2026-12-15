@@ -74,3 +74,31 @@ class TestMenuIsolation:
         ids = [m['_id'] for m in r.get_json()['data']]
         assert two_stores['menu_a'] in ids
         assert two_stores['menu_b'] not in ids
+
+
+class TestPosRefundIsolation:
+    """[SEC] POS 退款只能退本店的單"""
+
+    def test_refund_other_store_sale_404_and_unchanged(self, client, make_headers, db):
+        from tests.unit.helpers import create_sale, create_store
+        sa, sb = create_store(), create_store()
+        sale_b = create_sale(total=100, store_id=sb)
+        h = make_headers('operator', store_ids=[sa])
+        r = client.post(f'/pos/sales/{sale_b}/refund', json={'reason': 'x'}, headers=h)
+        assert r.status_code == 404
+        from bson import ObjectId
+        assert db['pos_orders'].find_one({'_id': ObjectId(sale_b)})['status'] == 'completed'
+
+    def test_refund_own_store_sale_ok(self, client, make_headers, db):
+        from tests.unit.helpers import create_sale, create_store
+        sa = create_store()
+        sale = create_sale(total=100, store_id=sa)
+        r = client.post(f'/pos/sales/{sale}/refund', json={'reason': 'x'},
+                        headers=make_headers('operator', store_ids=[sa]))
+        assert r.status_code == 200
+
+    def test_hq_can_refund_any_store(self, client, make_headers):
+        from tests.unit.helpers import create_sale, create_store
+        sale = create_sale(total=100, store_id=create_store())
+        r = client.post(f'/pos/sales/{sale}/refund', json={'reason': 'x'}, headers=make_headers('admin'))
+        assert r.status_code == 200

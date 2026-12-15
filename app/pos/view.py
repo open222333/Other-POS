@@ -408,7 +408,8 @@ def refund_sale(sid):
     #            LINE Pay·全支付第三方退款（失敗回復 completed）/ Log
     #            等業務邏輯移至 PosService.refund（src/services/pos_service.py），
     #            回傳 payload 與狀態碼與原實作完全一致
-    body, status = PosService.refund(sid, reason, operator=get_jwt_identity())
+    body, status = PosService.refund(sid, reason, operator=get_jwt_identity(),
+                                     store_filter=get_store_filter())   # [SEC] 只能退本店的單
     return jsonify(body), status
 
 

@@ -195,7 +195,7 @@ class PosService:
     #  退款
     # ─────────────────────────────────────────────────────────
     @staticmethod
-    def refund(sid: str, reason: str, operator: str):
+    def refund(sid: str, reason: str, operator: str, store_filter: dict = None):
         """
         退款：原子搶佔退款名額 → 第三方退款（失敗回復 completed）→
         PosOrder.refund 標記已退款 → Log。
@@ -208,10 +208,16 @@ class PosService:
             logger.warning('refund_sale: 無效的銷售單 ID %r', sid)
             return {'success': False, 'message': '無效的銷售單 ID'}, 400
 
-        # ── 原子搶佔退款名額（completed → refunding），防止並發雙重退款 ──
+        # [SEC] 多店家隔離：店家帳號只能退本店的單（他店一律 404，不透露是否存在），
+        # 原本只用 _id，A 店帳號拿到 B 店銷售 ID 就能退款，還會實際呼叫第三方退款
         _orders_col = get_db()['pos_orders']
+        scope = dict(store_filter or {})
+        if scope and not _orders_col.find_one({'_id': sid_oid, **scope}, {'_id': 1}):
+            return {'success': False, 'message': '銷售單不存在'}, 404
+
+        # ── 原子搶佔退款名額（completed → refunding），防止並發雙重退款 ──
         order = _orders_col.find_one_and_update(
-            {'_id': sid_oid, 'status': PosOrderStatus.COMPLETED},
+            {'_id': sid_oid, 'status': PosOrderStatus.COMPLETED, **scope},
             {'$set': {'status': PosOrderStatus.REFUNDING}},
             return_document=True,
         )
