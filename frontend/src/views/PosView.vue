@@ -434,7 +434,7 @@ async function bootLoggedIn() {
 
     // ── 電子發票啟用狀態 ────────────────────────
     try {
-      const ir = await http.get('/invoice/settings')
+      const ir = await http.get('/invoice/pos-flags')   // 收銀員也可讀（/invoice/settings 限店長以上）
       const is = ir.data?.data || {}
       invoiceEnabled.value = !!is.enabled
       invAutoIssue.value   = !!is.auto_issue

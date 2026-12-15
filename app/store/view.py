@@ -59,6 +59,24 @@ def delete_store_role(rid):
 
 # ── 店家 CRUD ─────────────────────────────────────────────
 
+@app_store.route('/mine', methods=['GET'])
+@jwt_required()
+def my_stores():
+    """
+    目前帳號可作業的店家（任何已登入角色；只回 _id／name／code）。
+    POS 用來顯示店名與記住裝置的店家：GET /store/ 限 admin，收銀員、店長原本拿不到店家，
+    導致 POS 頂列沒有店名、未登入時也無法顯示上次的店家菜單。
+    """
+    from flask_jwt_extended import get_jwt
+    claims = get_jwt()
+    sids = [str(s) for s in (claims.get('store_ids') or []) if s]
+    stores = Store.find_all()
+    if sids and claims.get('role') != 'super_admin':
+        stores = [s for s in stores if s['_id'] in sids]
+    return jsonify({'success': True, 'data': [
+        {'_id': s['_id'], 'name': s.get('name', ''), 'code': s.get('code', '')} for s in stores]})
+
+
 @app_store.route('/', methods=['GET'])
 @jwt_required()
 @require_role('admin')

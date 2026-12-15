@@ -29,6 +29,7 @@
 | PUT | `/store/role/<rid>` | 修改店家角色（非系統預設） | admin |
 | DELETE | `/store/role/<rid>` | 刪除店家角色 | admin |
 | GET | `/store/` | 列出所有分店 | admin |
+| GET | `/store/mine` | 目前帳號可作業的店家（只回 `_id`／`name`／`code`；POS 顯示店名與記住裝置店家用） | JWT（任何角色） |
 | POST | `/store/` | 新增分店（自動建立預設菜單） | admin |
 | GET | `/store/<store_id>` | 取得單一分店 | admin |
 | PUT | `/store/<store_id>` | 修改分店資料 | admin |
@@ -149,6 +150,7 @@
 | 方法 | 路徑 | 說明 | Auth |
 |------|------|------|------|
 | GET | `/invoice/settings` | 取得 ECPay 設定（key 遮罩） | admin/operator |
+| GET | `/invoice/pos-flags` | POS 結帳用：只回 `enabled`、`auto_issue`（不含商店代號與金鑰） | admin/operator/cashier |
 | PUT | `/invoice/settings` | 更新全域 ECPay 設定 | admin（限總部） |
 | GET | `/invoice/store/` | 列出各店家發票設定摘要 | admin |
 | GET | `/invoice/store/<store_id>/settings` | 取得店家發票設定 | admin |

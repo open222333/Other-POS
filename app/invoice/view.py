@@ -129,6 +129,29 @@ def _store_404():
 #  設定
 # ─────────────────────────────────────────────────────────────
 
+@app_invoice.route('/pos-flags', methods=['GET'])
+@jwt_required()
+@require_role('admin', 'operator', 'cashier')
+def get_invoice_pos_flags():
+    """
+    POS 結帳用：只回電子發票是否啟用、是否自動開立（不含任何商店代號或金鑰）。
+    原本 POS 讀 GET /invoice/settings（限店長以上），收銀員登入時讀取失敗，
+    POS 一律當成未啟用發票，結帳後不會自動開立。
+    ---
+    tags:
+      - Invoice
+    security:
+      - Bearer: []
+    responses:
+      200: {description: "{enabled, auto_issue}"}
+    """
+    data = SystemSettings.get('invoice_settings') or {}
+    return jsonify({'success': True, 'data': {
+        'enabled':    bool(data.get('enabled', False)),
+        'auto_issue': bool(data.get('auto_issue', False)),
+    }})
+
+
 @app_invoice.route('/settings', methods=['GET'])
 @jwt_required()
 @require_role('admin', 'operator')

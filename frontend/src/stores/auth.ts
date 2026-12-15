@@ -56,7 +56,7 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const [meRes, storesRes, settingsRes] = await Promise.allSettled([
         http.get<MeResponse>('/auth/me'),
-        http.get('/store/'),
+        http.get('/store/mine'),   // 任何角色可讀，只回自己可作業的店家（/store/ 限 admin，收銀員會 403）
         http.get('/settings/'),
       ])
 
@@ -71,7 +71,7 @@ export const useAuthStore = defineStore('auth', () => {
 
       // 建立可存取店家清單
       if (storesRes.status === 'fulfilled') {
-        const all: Store[] = storesRes.value.data.data ?? []
+        const all = (storesRes.value.data.data ?? []) as Store[]
         storeList.value = storeIds.value.length
           ? all.filter(s => storeIds.value.includes(s._id))
           : all   // super_admin 可看全部
