@@ -17,12 +17,17 @@ ALLOWED_SETTINGS_KEYS = {
     'admin_theme', 'admin_dark', 'admin_custom_theme',
 }
 
+# [SEC] GET /settings/ 只輸出這些 key。原本 get_all() 原樣輸出，任何登入帳號（含收銀員、他店帳號）
+# 都讀得到 linepay_settings／zpay_settings／invoice_settings* 的金鑰與全部桌號的 QR token。
+# 金鑰只能走各自已遮罩的專用端點；QR token 只走 /customer-order/tokens（admin）。
+READABLE_SETTINGS_KEYS = ALLOWED_SETTINGS_KEYS - {'table_tokens', 'qr_token_last_refresh'}
+
 
 @app_settings.route('/', methods=['GET'])
 @jwt_required()
 def get_settings():
     """
-    取得所有系統設定
+    取得系統設定（只含一般設定；金鑰與 QR token 不在此輸出）
     ---
     tags:
       - Settings
@@ -32,7 +37,7 @@ def get_settings():
       200:
         description: "成功，回傳 {key: value} 字典"  # [OPT] 加引號修復 flasgger YAML 解析（原致 /apispec_1.json 500）
     """
-    data = SystemSettings.get_all()
+    data = {k: v for k, v in SystemSettings.get_all().items() if k in READABLE_SETTINGS_KEYS}
     return jsonify({'success': True, 'data': data})
 
 
