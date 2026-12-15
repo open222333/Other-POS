@@ -144,7 +144,9 @@ class PosService:
 
         # ── 全支付：先向 API 扣款，成功才記帳 ──────────────────────────
         if payment.get('type') == 'zpay':
-            zpay_code = str(payment.get('zpay_code', '')).strip()
+            # 前端原本把全支付條碼放在 linepay_key（欄位名錯誤，全支付結帳一律被擋）；
+            # 已改送 zpay_code，舊版頁面仍送 linepay_key，兩者都接受
+            zpay_code = str(payment.get('zpay_code') or payment.get('linepay_key') or '').strip()
             if not zpay_code:
                 return {'success': False, 'message': '請掃描顧客全支付付款條碼'}, 400
             subtotal_zp   = sum(float(i.get('unit_price', 0)) * int(i.get('quantity', 1)) for i in items)

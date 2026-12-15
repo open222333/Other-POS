@@ -3,7 +3,8 @@ import { ref, computed, watch, nextTick } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import http from '@/api'
-import type { CartRow, SelectionItem } from './types'
+import type { CartRow } from './types'
+import { buildSaleItems, scanPayField } from './salePayload'
 
 export interface PosPaymentProps {
   show:              boolean
@@ -169,30 +170,20 @@ export function usePosPayment(props: PosPaymentProps, emit: PosPaymentEmit) {
     if (currentPayHasCash.value && cashReceived.value < props.cartTotal.total)
       return toast.show('收現金額不足', 'danger')
     if (isLinePayMode.value && !linePayKey.value.trim())
-      return toast.show('請掃描顧客 LINE Pay 付款條碼', 'warning')
+      return toast.show(`請掃描顧客${selectedPayMethod.value === 'zpay' ? '全支付' : ' LINE Pay '}付款條碼`, 'warning')
 
     checkoutLoading.value = true
     try {
-      const items = props.cart.map(r => ({
-        menu_item_id:    r.item._id,
-        product_name:    r.item.name,   // 品項名稱（欄位名沿用 WMS 版）
-        unit:            '份',
-        quantity:        r.quantity,
-        unit_price:      props.rowPrice(r),
-        // 客製化記錄（存入訂單）
-        customizations_selected: (r.selections || []).map((s: SelectionItem) => ({
-          group_name:  s.group_name,
-          choice_name: s.choice_name,
-          extra_price: s.extra_price,
-        })),
-      }))
+      const items = buildSaleItems(props.cart, props.rowPrice)
 
       const payment: Record<string, any> = {
         type:        selectedPayMethod.value,
         cash_amount: currentPayHasCash.value ? cashReceived.value : 0,
         card_amount: currentPayHasCash.value ? 0 : props.cartTotal.total,
       }
-      if (isLinePayMode.value) payment.linepay_key = linePayKey.value.trim()
+      // 全支付原本也放在 linepay_key，後端讀的是 zpay_code，全支付結帳一律被擋
+      const scanField = scanPayField(selectedPayMethod.value)
+      if (scanField) payment[scanField] = linePayKey.value.trim()
 
       const saleResp = await http.post('/pos/sale', {
         store_id:     auth.activeStoreId ?? undefined,

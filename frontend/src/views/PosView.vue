@@ -51,7 +51,7 @@
         @clear="clearCart"
         @apply-preset="applyPreset"
         @checkout="showPayment = true"
-        :quick-pay-label="quickPayMethod?.label || ''"
+        :quick-pay-label="quickPayMethod ? quickPayMethod.label + (invoiceEnabled ? '・不開發票' : '') : ''"
         :quick-busy="quickBusy"
         @quick-checkout="quickCheckout"
         v-model:order-type="orderType"
@@ -118,6 +118,7 @@ import PosHistoryModal from '@/components/pos/PosHistoryModal.vue'
 import PosLoginModal from '@/components/pos/PosLoginModal.vue'
 // [REFACTOR] 共用型別拆出至 components/pos/types.ts
 import type { SelectionItem, CartRow } from '@/components/pos/types'
+import { buildSaleItems } from '@/components/pos/salePayload'
 
 const toast = useToastStore()
 const auth  = useAuthStore()
@@ -317,16 +318,7 @@ async function quickCheckout() {
   try {
     await http.post('/pos/sale', {
       store_id: auth.activeStoreId ?? undefined,
-      items: cart.value.map(r => ({
-        menu_item_id: r.item._id,
-        product_name: r.item.name,
-        unit:         '份',
-        quantity:     r.quantity,
-        unit_price:   rowPrice(r),
-        customizations_selected: (r.selections || []).map((s: SelectionItem) => ({
-          group_name: s.group_name, choice_name: s.choice_name, extra_price: s.extra_price,
-        })),
-      })),
+      items: buildSaleItems(cart.value, rowPrice),
       payment: {
         type:        m.id,
         cash_amount: m.has_cash ? total : 0,
@@ -336,7 +328,8 @@ async function quickCheckout() {
       remark:   '',
       order_type: orderType.value || undefined,
     })
-    toast.show(`快結成功：${m.label} NT$ ${total}`, 'success')
+    // 快結＝付款視窗的預設「不開立」發票；啟用發票時明確提示，需要發票請改用「結帳」
+    toast.show(`快結成功：${m.label} NT$ ${total}${invoiceEnabled.value ? '（未開立發票）' : ''}`, 'success')
     clearCart()
   } catch (e: any) {
     toast.show(e?.response?.data?.message ?? '結帳失敗', 'danger')
