@@ -1,4 +1,5 @@
 from flask import Blueprint, request, jsonify
+from src.permissions import store_scoped  # 店家隔離標記
 from flask_jwt_extended import jwt_required
 from src.models.store import Store
 from src.models.store_role import StoreRole
@@ -110,6 +111,7 @@ def create_store():
 @app_store.route('/<store_id>', methods=['GET'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def get_store(store_id):
     if not store_allowed(store_id):
         return jsonify({'success': False, 'message': '店家不存在'}), 404
@@ -158,6 +160,7 @@ def delete_store(store_id):
 @app_store.route('/<store_id>/users', methods=['GET'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def list_store_users(store_id):
     if not store_allowed(store_id):
         return jsonify({'success': False, 'message': '店家不存在'}), 404
@@ -168,6 +171,7 @@ def list_store_users(store_id):
 @app_store.route('/<store_id>/users', methods=['POST'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def create_store_user(store_id):
     if not store_allowed(store_id):
         return jsonify({'success': False, 'message': '店家不存在'}), 404

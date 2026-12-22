@@ -11,6 +11,7 @@
 from flask import request, jsonify
 
 from src.models.delivery import DeliveryOrder, DeliverySettings
+from src.permissions import isolation  # 店家隔離標記
 from src.constants import DeliveryOrderStatus
 from src.services import delivery_service
 from app.delivery.views.base import (
@@ -34,6 +35,7 @@ def _auto_confirm(platform: str, oid: str, accept_fn) -> None:
 
 
 @app_delivery.route('/webhook/ubereats', methods=['POST'])
+@isolation('public', '平台 webhook，HMAC 驗簽；依平台店家代號歸屬分店')
 def webhook_ubereats():
     """
     接收 UberEats 推播通知
@@ -73,6 +75,7 @@ def webhook_ubereats():
 
 
 @app_delivery.route('/webhook/foodpanda', methods=['POST'])
+@isolation('public', '平台 webhook，HMAC 驗簽；依平台店家代號歸屬分店')
 def webhook_foodpanda():
     """
     接收 foodpanda 推播通知

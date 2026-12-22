@@ -16,6 +16,7 @@
 import logging
 
 from flask import Blueprint, request, jsonify
+from src.permissions import store_scoped  # 店家隔離標記
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from src.models.invoice import Invoice
@@ -313,6 +314,7 @@ def list_store_invoice_settings():
 @app_invoice.route('/store/<store_id>/settings', methods=['GET'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def get_store_invoice_settings(store_id):
     if not store_allowed(store_id):   # [A2]
         return _store_404()
@@ -323,6 +325,7 @@ def get_store_invoice_settings(store_id):
 @app_invoice.route('/store/<store_id>/settings', methods=['PUT'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def update_store_invoice_settings(store_id):
     if not store_allowed(store_id):   # [A2]
         return _store_404()
@@ -364,6 +367,7 @@ def list_device_models():
 @app_invoice.route('/store/<store_id>/terminals/', methods=['GET'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def list_terminals(store_id):
     if not store_allowed(store_id):   # [A2]
         return _store_404()
@@ -375,6 +379,7 @@ def list_terminals(store_id):
 @app_invoice.route('/store/<store_id>/terminals/', methods=['POST'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def create_terminal(store_id):
     if not store_allowed(store_id):   # [A2]
         return _store_404()
@@ -416,6 +421,7 @@ def create_terminal(store_id):
 @app_invoice.route('/store/<store_id>/terminals/<tid>', methods=['PUT'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def update_terminal(store_id, tid):
     if not store_allowed(store_id):   # [A2]
         return _store_404()
@@ -458,6 +464,7 @@ def update_terminal(store_id, tid):
 @app_invoice.route('/store/<store_id>/terminals/<tid>', methods=['DELETE'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def delete_terminal(store_id, tid):
     if not store_allowed(store_id):   # [A2]
         return _store_404()
@@ -480,6 +487,7 @@ def delete_terminal(store_id, tid):
 @app_invoice.route('/issue', methods=['POST'])
 @jwt_required()
 @require_role('admin', 'operator', 'cashier')
+@store_scoped
 def issue_invoice():
     """
     手動開立電子發票
@@ -608,6 +616,7 @@ def issue_invoice():
 @app_invoice.route('/<inv_id>/void', methods=['POST'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def void_invoice(inv_id):
     """
     作廢電子發票
@@ -711,6 +720,7 @@ def list_invoices():
 @app_invoice.route('/<inv_id>', methods=['GET'])
 @jwt_required()
 @require_role('admin', 'operator', 'cashier')
+@store_scoped
 def get_invoice(inv_id):
     """
     查詢單筆發票

@@ -16,7 +16,7 @@
 
 | 方法 | 路徑 | 說明 | Auth |
 |------|------|------|------|
-| POST | `/auth/login` | 帳密登入，回傳 access_token（8h）；`remember_me=true` 額外回傳 refresh_token（30d）。Rate limit: 10/min、50/hr | 無 |
+| POST | `/auth/login` | 帳密登入，回傳 access_token（8h）；`remember_me=true` 額外回傳 refresh_token（30d）。Rate limit: 10/min、50/hr（依 IP）；同一帳號 15 分鐘內連續 5 次密碼錯誤鎖定 15 分鐘（回 429，記入操作紀錄）。token 內含 `tv`（token_version），改角色／店家／密碼／模板或刪除帳號後，已發出的 access／refresh token 立即失效（回 401「登入狀態已失效」） | 無 |
 | POST | `/auth/refresh` | 用 refresh token 換新 access token | JWT refresh |
 | GET | `/auth/me` | 回傳目前使用者資訊（role, store_ids, pages_enabled） | JWT |
 
@@ -56,7 +56,7 @@
 |------|------|------|------|
 | GET | `/menu/` | 列出菜單（依店家過濾） | JWT |
 | GET | `/menu/<mid>` | 取得菜單完整內容（含品項/分類/選項組） | JWT |
-| POST | `/menu/` | 新增菜單 | admin/operator |
+| POST | `/menu/` | 新增菜單；`store_id` 只能是自己可管理的店家（他店 404），店家帳號不帶時建在目前店家 | admin/operator |
 | PUT | `/menu/<mid>` | 修改菜單基本資料 | admin/operator |
 | DELETE | `/menu/<mid>` | 刪除菜單 | admin |
 | GET | `/menu/export-all` | 匯出全部菜單 JSON | admin/operator |
@@ -91,7 +91,7 @@
 | POST | `/pos/sale` | 結帳（不扣庫存）：`items[]` 需 `product_name`、`quantity`(>0)、`unit_price`(≥0)，可帶 `menu_item_id`、`customizations_selected`、`order_type`（[P11] `dine_in`/`takeout`/`phone`/`delivery`/`online`，選填）；資料不完整、折扣大於小計、現金不足回 400。`client_request_id`（選填冪等鍵）：同一個鍵重送回 200 `{duplicate: true, order}`，處理中回 409。LINE Pay／全支付：先建 `pending` 單、以單號作為第三方 orderId 扣款，成功轉 `completed`；平台拒絕回 400（單標 `payment_failed`）；連線中斷等結果不明回 502（單標 `payment_error`，需人工確認）；扣款成功但記帳失敗會自動退款 | admin/operator/cashier |
 | GET | `/pos/sales` | 查詢銷售紀錄（可篩：date/cashier/status/source） | admin/operator/cashier |
 | GET | `/pos/sales/export` | 匯出銷售 CSV（streaming） | admin/operator/cashier |
-| POST | `/pos/sales/import` | 批次匯入歷史銷售 | admin |
+| POST | `/pos/sales/import` | 批次匯入歷史銷售（匯入資料沒有店家，限總部） | admin（限總部） |
 | GET | `/pos/sales/<sid>` | 取得單一銷售 | admin/operator/cashier |
 | POST | `/pos/sales/<sid>/refund` | 退款：改狀態 + LINE Pay / ZPay 退款 API；只能退本店的單（他店 404）。第三方已退款但記帳失敗時單標 `refund_error`（不回 `completed`），再呼叫一次只補記帳、不再向第三方退款 | admin/operator |
 | GET | `/pos/payment-methods` | 取得 POS 付款方式清單 | JWT |

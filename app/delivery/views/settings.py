@@ -5,6 +5,7 @@
 - GET/PUT /delivery/store/<store_id>/settings/<platform>
 """
 from flask import request, jsonify
+from src.permissions import isolation, store_scoped  # 店家隔離標記
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from src.models.delivery import DeliverySettings
@@ -16,6 +17,7 @@ from app.delivery.views.base import app_delivery, DELIVERY_PLATFORMS
 @app_delivery.route('/settings/<platform>', methods=['GET'])
 @jwt_required()
 @require_role('admin')
+@isolation('global_read', '全域平台設定（不含金鑰原文），店家據此看回退值')
 def get_settings(platform):
     """
     取得平台設定（不含 API 金鑰原文）
@@ -92,6 +94,7 @@ def list_store_delivery_settings():
 @app_delivery.route('/store/<store_id>/settings/<platform>', methods=['GET'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def get_store_delivery_settings(store_id, platform):
     if not store_allowed(store_id):   # [A2]
         return jsonify({'success': False, 'message': '店家不存在'}), 404
@@ -104,6 +107,7 @@ def get_store_delivery_settings(store_id, platform):
 @app_delivery.route('/store/<store_id>/settings/<platform>', methods=['PUT'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def update_store_delivery_settings(store_id, platform):
     """
     更新店家專屬平台設定。

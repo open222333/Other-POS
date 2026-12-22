@@ -1,4 +1,5 @@
 from flask import Blueprint, request, jsonify
+from src.permissions import isolation  # 店家隔離標記
 from flask_jwt_extended import (
     create_access_token, create_refresh_token,
     jwt_required, get_jwt_identity,
@@ -6,12 +7,64 @@ from flask_jwt_extended import (
 from src.models.user import User
 from src.models.user_template import UserTemplate
 from app.extensions import limiter
+from src.models.log import Log
+
+# 帳號層級登入保護：同一帳號 LOCK_WINDOW 秒內連續失敗 LOCK_THRESHOLD 次 → 鎖 LOCK_SECONDS 秒
+# （IP 限流擋不住從分散 IP 對同一帳號的暴力破解）。Redis 故障時不鎖（fail-open，避免全部人登不進去）
+LOCK_THRESHOLD = 5
+LOCK_WINDOW    = 15 * 60
+LOCK_SECONDS   = 15 * 60
+
+
+def _redis():
+    try:
+        from src.redis_client import get_redis
+        return get_redis()
+    except Exception:   # noqa: BLE001
+        return None
+
+
+def _locked_seconds(username: str) -> int:
+    r = _redis()
+    try:
+        return max(int(r.ttl(f'login_lock:{username}')), 0) if r and r.exists(f'login_lock:{username}') else 0
+    except Exception:   # noqa: BLE001
+        return 0
+
+
+def _record_failure(username: str) -> bool:
+    """記一次失敗；達門檻時上鎖並回 True"""
+    r = _redis()
+    if not r:
+        return False
+    try:
+        key = f'login_fail:{username}'
+        n = r.incr(key)
+        if n == 1:
+            r.expire(key, LOCK_WINDOW)
+        if n >= LOCK_THRESHOLD:
+            r.setex(f'login_lock:{username}', LOCK_SECONDS, '1')
+            r.delete(key)
+            return True
+    except Exception:   # noqa: BLE001
+        pass
+    return False
+
+
+def _clear_failures(username: str) -> None:
+    r = _redis()
+    try:
+        if r:
+            r.delete(f'login_fail:{username}')
+    except Exception:   # noqa: BLE001
+        pass
 
 app_auth = Blueprint('auth', __name__)
 
 
 @app_auth.route('/login', methods=['POST'])
 @limiter.limit("10 per minute; 50 per hour")
+@isolation('public', '登入')
 def login():
     """
     帳號密碼登入
@@ -51,9 +104,19 @@ def login():
     if not username or not password:
         return jsonify({'success': False, 'message': 'username 或 password 不得為空'}), 400
 
+    wait = _locked_seconds(username)
+    if wait:
+        return jsonify({'success': False,
+                        'message': f'登入失敗次數過多，帳號暫時鎖定，請 {max(wait // 60, 1)} 分鐘後再試'}), 429
+
     user = User.find_by_username(username)
     if not user or not User.check_password(password, user['password']):
+        # 不存在的帳號也計數，避免從回應差異猜出哪些帳號存在
+        if _record_failure(username):
+            Log.create(username, '登入鎖定',
+                       f'連續 {LOCK_THRESHOLD} 次密碼錯誤，鎖定 {LOCK_SECONDS // 60} 分鐘 ip={request.remote_addr}')
         return jsonify({'success': False, 'message': '帳號或密碼錯誤'}), 401
+    _clear_failures(username)
 
     if user.get('locked'):
         return jsonify({'success': False, 'message': '帳號已停用'}), 403
@@ -62,6 +125,7 @@ def login():
     additional_claims = {
         'role':      user.get('role', 'viewer'),
         'store_ids': store_ids_str,
+        'tv':        int(user.get('token_version', 0)),   # 權限／密碼變更後舊 token 立即失效
     }
 
     resp = {
@@ -80,6 +144,7 @@ def login():
 
 @app_auth.route('/refresh', methods=['POST'])
 @jwt_required(refresh=True)
+@isolation('self', '用自己的 refresh token 換發')
 def refresh():
     """
     用 Refresh Token 換發新的 Access Token
@@ -111,6 +176,7 @@ def refresh():
     additional_claims = {
         'role':      user.get('role', 'viewer'),
         'store_ids': store_ids_str,
+        'tv':        int(user.get('token_version', 0)),   # 權限／密碼變更後舊 token 立即失效
     }
     return jsonify({
         'success':   True,

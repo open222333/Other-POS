@@ -22,6 +22,7 @@ import logging
 from datetime import datetime, timedelta
 
 from flask import Blueprint, request, jsonify, Response, stream_with_context
+from src.permissions import store_scoped  # 店家隔離標記
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from src.models.pos import PosOrder
@@ -176,6 +177,7 @@ def pos_bootstrap():
 @app_pos.route('/sale', methods=['POST'])
 @jwt_required()
 @require_role('admin', 'operator', 'cashier')
+@store_scoped
 def create_sale():
     """
     建立 POS 銷售（結帳）
@@ -349,6 +351,7 @@ def export_sales():
 @app_pos.route('/sales/import', methods=['POST'])
 @jwt_required()
 @require_role('admin')
+@require_hq   # [SEC] 匯入的歷史銷售沒有店家，只有總部看得到，店家帳號匯入會污染總部報表
 def import_sales():
     """
     批次匯入歷史銷售記錄（僅限 admin）
@@ -402,6 +405,7 @@ def import_sales():
 @app_pos.route('/sales/<sid>', methods=['GET'])
 @jwt_required()
 @require_role('admin', 'operator', 'cashier')
+@store_scoped
 def get_sale(sid):
     """
     查詢單筆銷售
@@ -425,6 +429,7 @@ def get_sale(sid):
 @app_pos.route('/sales/<sid>/refund', methods=['POST'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def refund_sale(sid):
     """
     退款（限 admin / operator）

@@ -74,6 +74,22 @@ swagger = Swagger(app, template=template) if ENABLE_SWAGGER else None
 jwt = JWTManager(app)
 
 
+@jwt.token_in_blocklist_loader
+def _token_revoked(_jwt_header, jwt_payload) -> bool:
+    """
+    JWT 即時失效：claims 的 tv 與使用者目前的 token_version 不同（改角色、店家、密碼、刪除帳號）就拒絕。
+    沒有 tv 的舊 token 視為版本 0（升級後不會把所有人登出）。
+    """
+    from src.models.user import User
+    current = User.token_version(jwt_payload.get('sub'))
+    return current is None or int(jwt_payload.get('tv', 0) or 0) != current
+
+
+@jwt.revoked_token_loader
+def _revoked_response(_jwt_header, _jwt_payload):
+    return jsonify({'success': False, 'message': '登入狀態已失效（帳號權限或密碼已變更），請重新登入'}), 401
+
+
 @app.route("/")
 def status():
     if ENABLE_SWAGGER:

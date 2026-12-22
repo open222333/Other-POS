@@ -1,4 +1,5 @@
 from flask import Blueprint, request, jsonify
+from src.permissions import store_scoped  # 店家隔離標記
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -33,6 +34,7 @@ def _target_manageable(oid) -> bool:
 @app_user.route('/', methods=['POST'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def create_user():
     data = request.get_json()
     if not data:
@@ -77,6 +79,7 @@ def create_user():
 @app_user.route('/<user_id>', methods=['PUT'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def update_user(user_id):
     data = request.get_json()
     if not data:
@@ -132,6 +135,7 @@ def update_user(user_id):
 @app_user.route('/<user_id>', methods=['DELETE'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def delete_user(user_id):
     current = get_jwt_identity()
     user = User.find_by_username(current)

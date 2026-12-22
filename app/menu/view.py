@@ -5,10 +5,11 @@ import json
 from datetime import datetime
 from urllib.parse import quote
 from flask import Blueprint, request, jsonify, Response
+from src.permissions import store_scoped  # 店家隔離標記
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from src.models.menu import Menu
 from src.models.log import Log
-from src.permissions import require_role, get_store_filter, get_current_store_id
+from src.permissions import require_role, get_store_filter, get_current_store_id, store_allowed, is_hq
 from src.cache import invalidate  # [OPT-N3]
 
 app_menu = Blueprint('app_menu', __name__)
@@ -50,6 +51,7 @@ def list_menus():
 
 @app_menu.route('/<mid>', methods=['GET'])
 @jwt_required()
+@store_scoped
 def get_menu(mid):
     """
     取得單一菜單（含品項）
@@ -68,6 +70,7 @@ def get_menu(mid):
 @app_menu.route('/', methods=['POST'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def create_menu():
     """
     建立菜單
@@ -100,7 +103,13 @@ def create_menu():
     except (ValueError, TypeError):
         return jsonify({'success': False, 'message': 'sort_order 必須為整數'}), 400
 
-    store_id = data.get('store_id') or get_current_store_id()
+    # [SEC] 店家帳號只能建在自己的店（原本直接採用 body 的 store_id，可替他店建菜單）；
+    # 不帶 store_id 時：店家帳號建在目前店家，總部建成共用菜單
+    store_id = (data.get('store_id') or '').strip() or get_current_store_id()
+    if store_id and not store_allowed(store_id):
+        return jsonify({'success': False, 'message': '店家不存在'}), 404
+    if not store_id and not is_hq():
+        return jsonify({'success': False, 'message': '請指定店家'}), 400
     mid = Menu.create(
         name=name,
         description=data.get('description', ''),
@@ -115,6 +124,7 @@ def create_menu():
 @app_menu.route('/<mid>', methods=['PUT'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def update_menu(mid):
     """
     更新菜單基本資料
@@ -138,6 +148,7 @@ def update_menu(mid):
 @app_menu.route('/<mid>', methods=['DELETE'])
 @jwt_required()
 @require_role('admin')
+@store_scoped
 def delete_menu(mid):
     """
     刪除菜單
@@ -228,6 +239,7 @@ def export_all_menus():
 @app_menu.route('/import-all', methods=['POST'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def import_all_menus():
     """
     匯入全部菜單 JSON
@@ -355,6 +367,7 @@ def import_all_menus():
 @app_menu.route('/<mid>/item', methods=['POST'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def add_item(mid):
     """
     新增菜單品項
@@ -402,6 +415,7 @@ def add_item(mid):
 @app_menu.route('/<mid>/item/<item_id>', methods=['PUT'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def update_item(mid, item_id):
     """
     更新菜單品項
@@ -427,6 +441,7 @@ def update_item(mid, item_id):
 @app_menu.route('/<mid>/item/<item_id>', methods=['DELETE'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def delete_item(mid, item_id):
     """
     刪除菜單品項
@@ -454,6 +469,7 @@ def delete_item(mid, item_id):
 @app_menu.route('/<mid>/category', methods=['POST'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def add_category(mid):
     """
     新增菜單分類
@@ -496,6 +512,7 @@ def add_category(mid):
 @app_menu.route('/<mid>/category/<cat_id>', methods=['PUT'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def update_category(mid, cat_id):
     """
     更新菜單分類（改名時同步更新所有品項的 category 字串）
@@ -521,6 +538,7 @@ def update_category(mid, cat_id):
 @app_menu.route('/<mid>/category/<cat_id>', methods=['DELETE'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def delete_category(mid, cat_id):
     """
     刪除菜單分類（品項的 category 欄位保留原字串，不自動清除）
@@ -548,6 +566,7 @@ def delete_category(mid, cat_id):
 
 @app_menu.route('/<mid>/option-group', methods=['GET'])
 @jwt_required()
+@store_scoped
 def list_option_groups(mid):
     """列出菜單的所有選項組"""
     menu = Menu.find_by_id(mid, store_filter=get_store_filter())
@@ -559,6 +578,7 @@ def list_option_groups(mid):
 @app_menu.route('/<mid>/option-group', methods=['POST'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def add_option_group(mid):
     """新增選項組"""
     if not Menu.find_by_id(mid, store_filter=get_store_filter()):
@@ -576,6 +596,7 @@ def add_option_group(mid):
 @app_menu.route('/<mid>/option-group-order', methods=['PUT'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def reorder_option_groups(mid):
     """
     [P5] 調整選項組順序
@@ -609,6 +630,7 @@ def reorder_option_groups(mid):
 @app_menu.route('/<mid>/option-group/<gid>', methods=['PUT'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def update_option_group(mid, gid):
     """更新選項組"""
     # [OPT] IDOR 修復：先以 store_filter 驗證菜單所有權
@@ -626,6 +648,7 @@ def update_option_group(mid, gid):
 @app_menu.route('/<mid>/option-group/<gid>', methods=['DELETE'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def delete_option_group(mid, gid):
     """刪除選項組（同時從品項的 applied_group_ids 中移除）"""
     # [OPT] IDOR 修復：先以 store_filter 驗證菜單所有權
@@ -646,6 +669,7 @@ def delete_option_group(mid, gid):
 @app_menu.route('/<mid>/export', methods=['GET'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def export_menu(mid):
     """匯出菜單分類與品項為 JSON 檔"""
     menu = Menu.find_by_id(mid, store_filter=get_store_filter())
@@ -713,6 +737,7 @@ def export_menu(mid):
 @app_menu.route('/<mid>/import', methods=['POST'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def import_menu(mid):
     """
     匯入分類與品項至指定菜單

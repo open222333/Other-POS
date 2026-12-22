@@ -28,6 +28,7 @@ import secrets
 import hashlib
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, request, jsonify, Response, stream_with_context
+from src.permissions import isolation, store_scoped  # 店家隔離標記
 from flask_jwt_extended import (
     jwt_required, get_jwt_identity, verify_jwt_in_request,
     decode_token, get_jwt,
@@ -258,6 +259,7 @@ def _price_customer_items(menu: dict, raw_items: list):
 # ── 公開：顧客建立訂單 ────────────────────────────
 @app_customer_order.route('/', methods=['POST'])
 @limiter.limit("30 per minute; 600 per hour")   # 公開端點，防止惡意灌單（以用戶端 IP 計）
+@isolation('public', '顧客掃碼點餐：以 QR token／桌況 session 驗證，店家由菜單決定')
 def create_order():
     """
     公開 API：顧客建立點餐訂單
@@ -363,6 +365,7 @@ def create_order():
 #            供 EventSource 以 ?ticket= 連 /stream，JWT 不再進入 query string
 @app_customer_order.route('/stream-ticket', methods=['POST'])
 @jwt_required()
+@isolation('self', 'SSE ticket 帶登入者自己的 claims，訂閱端依 claims 過濾店家')
 def create_stream_ticket():
     """簽發 SSE 一次性短效 ticket（TTL 30 秒，GETDEL 用過即失效）"""
     identity = get_jwt_identity()
@@ -485,6 +488,7 @@ def order_stats():
 # ── 需登入：取得單筆訂單 ──────────────────────────
 @app_customer_order.route('/<oid>', methods=['GET'])
 @jwt_required()
+@store_scoped
 def get_order(oid):
     order = CustomerOrder.find_by_id(oid, store_filter=get_store_filter())
     if not order:
@@ -496,6 +500,7 @@ def get_order(oid):
 @app_customer_order.route('/<oid>/status', methods=['PUT', 'PATCH'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def update_order_status(oid):
     """
     更新訂單狀態
@@ -604,6 +609,7 @@ def customer_my_orders():
 @app_customer_order.route('/session/<table_no>', methods=['DELETE'])
 @jwt_required()
 @require_role('operator')
+@isolation('shared', '桌號與 QR token 目前全系統共用（待決 Q11）')
 def close_table_session(table_no):
     """
     管理員手動關閉桌況（會觸發顧客端 SSE session_closed 事件）

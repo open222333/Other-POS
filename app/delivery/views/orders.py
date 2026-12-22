@@ -10,6 +10,7 @@ from datetime import datetime
 from bson import ObjectId
 from bson.errors import InvalidId
 from flask import request, jsonify
+from src.permissions import store_scoped  # 店家隔離標記
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from src.models.delivery import DeliveryOrder, DeliverySettings
@@ -72,6 +73,7 @@ def list_orders():
 @app_delivery.route('/orders/<oid>', methods=['GET'])
 @jwt_required()
 @require_role('admin', 'operator', 'cashier')
+@store_scoped
 def get_order(oid):
     """
     查詢單筆外送訂單
@@ -101,6 +103,7 @@ def get_order(oid):
 @app_delivery.route('/orders/<oid>/status', methods=['PUT'])
 @jwt_required()
 @require_role('admin', 'operator')
+@store_scoped
 def update_order_status(oid):
     """
     更新外送訂單狀態

@@ -72,7 +72,33 @@ def require_hq(fn):
         if not is_hq():
             return jsonify({'success': False, 'message': '此操作影響所有店家，僅限總部帳號'}), 403
         return fn(*args, **kwargs)
+    wrapper._isolation = ('hq', '')
     return wrapper
+
+
+# ── 店家隔離標記（自動把關）─────────────────────────────────
+# 所有寫入路由與含 <id> 的路由都必須標明隔離方式，否則 tests/unit/test_isolation_markers.py 會失敗，
+# 新端點忘了做店家隔離時一定會被擋下來。標記本身不做檢查，檢查仍寫在端點內（get_store_filter／store_allowed）。
+# 用法：放在 def 正上方（最內層），functools.wraps 會把標記帶到外層 decorator。
+#   @store_scoped                  端點內已依店家過濾或驗證所有權（get_store_filter／store_allowed／_owned）
+#   @require_hq                    全域寫入，限總部（自動帶標記）
+#   @isolation('public', '原因')   不需登入的公開端點（webhook 驗簽、顧客點餐 token 等）
+#   @isolation('self', '原因')     只作用在登入者自己的資料
+#   @isolation('shared', '原因')   刻意全店共用的資源，寫明原因
+ISOLATION_KINDS = ('store', 'hq', 'public', 'self', 'shared', 'global_read')
+
+
+def isolation(kind: str, reason: str = ''):
+    if kind not in ISOLATION_KINDS:
+        raise ValueError(f'unknown isolation kind: {kind}')
+
+    def deco(fn):
+        fn._isolation = (kind, reason)
+        return fn
+    return deco
+
+
+store_scoped = isolation('store')
 
 
 def allowed_store_ids():

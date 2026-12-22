@@ -51,7 +51,7 @@ Flask + MongoDB + Vue 3 的多店家餐飲 POS 系統（自 Python-ERP_WMS 分�
 
 ## 專案級硬規則
 
-- **多店家隔離**：資料隔離靠 `src/permissions.py`（`get_store_filter`／`store_allowed`／`require_hq`）— 所有依 ID 讀寫的端點都必須驗證所有權，影響全店的全域寫入加 `@require_hq`（新增端點時務必檢查並補隔離測試）
+- **多店家隔離**：資料隔離靠 `src/permissions.py`（`get_store_filter`／`store_allowed`／`require_hq`）— 所有依 ID 讀寫的端點都必須驗證所有權，影響全店的全域寫入加 `@require_hq`（新增端點時務必檢查並補隔離測試）。所有寫入路由與含 `<id>` 的路由都要加隔離標記（`@store_scoped`／`@require_hq`／`@isolation(kind, 原因)`，見 `src/permissions.py`），漏標時 `tests/unit/test_isolation_markers.py` 會失敗
 - **不要加回庫存**：銷售（POS、掃碼點餐、外送）只寫 `pos_orders`，不扣庫存、不因庫存擋單；需要進銷存請用 Python-ERP_WMS
 - **Flask route 順序**：`/batch` 必須在 `/<pid>` 之前，否則 `batch` 會被當作 pid
 - **NAV_CONFIG**：`frontend/src/config/nav.ts` 是側欄與模板設定頁面的唯一資料來源；新增頁面只需在 nav.ts 加一筆（側欄由 `layouts/AdminLayout.vue` 渲染）

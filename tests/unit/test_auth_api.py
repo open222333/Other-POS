@@ -72,7 +72,8 @@ class TestRefresh:
         assert r.status_code == 200
         assert r.get_json()['token']
 
-    def test_refresh_locked_user_403(self, client, make_user, db):
+    def test_refresh_locked_user_rejected(self, client, make_user, db):
+        """停用帳號：refresh token 立即失效（token 版本檢查回 401）"""
         u = make_user()
         rt = client.post('/auth/login',
                          json={'username': u['username'],
@@ -82,7 +83,7 @@ class TestRefresh:
                                {'$set': {'locked': True}})
         r = client.post('/auth/refresh',
                         headers={'Authorization': f'Bearer {rt}'})
-        assert r.status_code == 403
+        assert r.status_code == 401
 
 
 class TestJwtProtection:
