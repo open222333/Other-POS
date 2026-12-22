@@ -18,6 +18,8 @@
       @login="openLogin()"
       @logout="handleLogout"
       @switch-user="switchUser"
+      :shift-open="shiftOpen"
+      @shift="showShift = true"
     />
 
     <!-- ── Main ──────────────────────────────────────── -->
@@ -100,6 +102,8 @@
 
   <!-- ── [P14] POS 內登入 ── -->
   <PosLoginModal v-if="showLogin" :hint="loginHint" @close="closeLogin" @success="onLoginSuccess" />
+  <PosShiftModal v-if="showShift" :store-id="auth.activeStoreId" @close="showShift = false"
+                 @changed="(open: boolean) => shiftOpen = open" />
 </template>
 
 <script setup lang="ts">
@@ -117,6 +121,7 @@ import PosQtyNumpadModal from '@/components/pos/PosQtyNumpadModal.vue'
 import PosPaymentModal from '@/components/pos/PosPaymentModal.vue'
 import PosHistoryModal from '@/components/pos/PosHistoryModal.vue'
 import PosLoginModal from '@/components/pos/PosLoginModal.vue'
+import PosShiftModal from '@/components/pos/PosShiftModal.vue'
 // [REFACTOR] 共用型別拆出至 components/pos/types.ts
 import type { SelectionItem, CartRow } from '@/components/pos/types'
 import { buildSalePayload, newRequestId, postSale } from '@/components/pos/salePayload'
@@ -139,6 +144,17 @@ const loggedIn    = computed(() => auth.isLoggedIn && !!auth.role)
 const publicStore = ref<{ _id: string; name: string } | null>(null)
 const booted      = ref(false)
 const showLogin   = ref(false)
+const showShift   = ref(false)
+const shiftOpen   = ref<boolean | null>(null)   // null＝未知（總部未選店家、讀取失敗）
+
+async function loadShift() {
+  shiftOpen.value = null
+  if (!auth.activeStoreId) return
+  try {
+    const r = await http.get('/pos/shift/current', { params: { store_id: auth.activeStoreId } })
+    shiftOpen.value = !!r.data?.data
+  } catch { /* 交班功能可選 */ }
+}
 const loginHint   = ref('')
 let   pendingItem: any = null   // 未登入時點的品項：登入後自動加入購物車
 
@@ -455,6 +471,7 @@ async function bootLoggedIn() {
       try { localStorage.setItem(LAST_STORE_KEY, auth.activeStoreId) } catch { /* ignore */ }
     }
     pickMenu()
+    loadShift()
   } catch {
     toast.show('載入菜單失敗', 'danger')
   } finally {

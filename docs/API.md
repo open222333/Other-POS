@@ -88,6 +88,10 @@
 | GET | `/pos/manifest.json` | PWA manifest | 無 |
 | GET | `/pos/public/menu` | [P14] 未登入 POS 顯示用：`?store=<店家ID>` 的上架菜單（本店＋共用菜單，只含顯示欄位；每 IP 60 次／分） | 無 |
 | GET | `/pos/bootstrap` | POS 開機資料：`?store_id=` 作業店家的上架菜單、付款方式、折扣預設、預設菜單、該店發票旗標（店家設定優先、回退全域；不含金鑰）、`idle_lock_minutes`（閒置自動登出分鐘數，系統設定 `pos_idle_lock_minutes`，預設 10，0＝關閉）；他店 404 | admin/operator/cashier |
+| GET | `/pos/shift/current` | 目前營業中的班（`?store_id=`），含即時 `cash_sales`、`cash_refunds`、`expected_cash`；沒有則 `data: null` | admin/operator/cashier |
+| POST | `/pos/shift/open` | 開班：`{store_id, opening_cash, note}`；一家店同時只能有一個營業中的班（409） | admin/operator/cashier |
+| POST | `/pos/shift/close` | 交班：`{store_id, counted_cash, note}`，回傳應有現金（零用金＋現金收入－現金退款）與差額 `difference` | admin/operator/cashier |
+| GET | `/pos/shifts` | 交班紀錄（依店家隔離，新到舊，`limit`／`offset`） | admin/operator |
 | POST | `/pos/sale` | 結帳（不扣庫存）：`items[]` 需 `product_name`、`quantity`(>0)、`unit_price`(≥0)，可帶 `menu_item_id`、`customizations_selected`、`order_type`（[P11] `dine_in`/`takeout`/`phone`/`delivery`/`online`，選填）；資料不完整、折扣大於小計、現金不足回 400。`client_request_id`（選填冪等鍵）：同一個鍵重送回 200 `{duplicate: true, order}`，處理中回 409。LINE Pay／全支付：先建 `pending` 單、以單號作為第三方 orderId 扣款，成功轉 `completed`；平台拒絕回 400（單標 `payment_failed`）；連線中斷等結果不明回 502（單標 `payment_error`，需人工確認）；扣款成功但記帳失敗會自動退款 | admin/operator/cashier |
 | GET | `/pos/sales` | 查詢銷售紀錄（可篩：date/cashier/status/source） | admin/operator/cashier |
 | GET | `/pos/sales/export` | 匯出銷售 CSV（streaming） | admin/operator/cashier |

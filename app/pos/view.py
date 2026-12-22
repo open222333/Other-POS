@@ -21,6 +21,7 @@ import logging
 # [OPT] 報表 groupby 改由 MongoDB aggregation 處理，defaultdict 已不需要
 from datetime import datetime, timedelta
 
+from bson import ObjectId
 from flask import Blueprint, request, jsonify, Response, stream_with_context
 from src.permissions import store_scoped  # 店家隔離標記
 from flask_jwt_extended import jwt_required, get_jwt_identity
@@ -170,6 +171,164 @@ def pos_bootstrap():
     }})
     resp.headers['Cache-Control'] = 'no-store'
     return resp
+
+
+# ─────────────────────────────────────────────────────────────
+#  收銀交班／開關帳
+# ─────────────────────────────────────────────────────────────
+
+def _shift_store_id(source: dict):
+    """作業店家：帶 store_id 時驗證權限；沒帶時用帳號所屬店家。回傳 (store_id, error_response)"""
+    from src.permissions import store_allowed, get_current_store_id
+    sid = str(source.get('store_id') or '').strip() or get_current_store_id()
+    if not sid:
+        return None, (jsonify({'success': False, 'message': '請指定店家'}), 400)
+    if not store_allowed(sid):
+        return None, (jsonify({'success': False, 'message': '店家不存在'}), 404)
+    try:
+        ObjectId(sid)
+    except Exception:
+        return None, (jsonify({'success': False, 'message': '店家不存在'}), 404)
+    return sid, None
+
+
+def _money(v, field):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        raise ValueError(f'{field}格式錯誤')
+    if x < 0 or x > 10_000_000:
+        raise ValueError(f'{field}需介於 0 到 10,000,000')
+    return x
+
+
+@app_pos.route('/shift/current', methods=['GET'])
+@jwt_required()
+@require_role('admin', 'operator', 'cashier')
+@store_scoped
+def shift_current():
+    """
+    目前營業中的班（含即時的現金收入、退款與應有現金）；沒有則 data 為 null
+    ---
+    tags:
+      - POS
+    security:
+      - Bearer: []
+    parameters:
+      - {in: query, name: store_id, type: string}
+    """
+    from src.models.shift import Shift
+    sid, err = _shift_store_id(request.args)
+    if err:
+        return err
+    return jsonify({'success': True, 'data': Shift.current(sid)})
+
+
+@app_pos.route('/shift/open', methods=['POST'])
+@jwt_required()
+@require_role('admin', 'operator', 'cashier')
+@store_scoped
+def shift_open():
+    """
+    開班：輸入零用金
+    ---
+    tags:
+      - POS
+    security:
+      - Bearer: []
+    parameters:
+      - in: body
+        name: body
+        schema:
+          properties:
+            store_id:     {type: string}
+            opening_cash: {type: number}
+            note:         {type: string}
+    responses:
+      201: {description: 開班成功}
+      409: {description: 已有營業中的班}
+    """
+    from src.models.shift import Shift
+    data = request.get_json(silent=True) or {}
+    sid, err = _shift_store_id(data)
+    if err:
+        return err
+    try:
+        opening = _money(data.get('opening_cash', 0), '零用金')
+    except ValueError as e:
+        return jsonify({'success': False, 'message': str(e)}), 400
+    operator = get_jwt_identity()
+    r = Shift.open(sid, operator, opening, str(data.get('note') or '')[:200])
+    if not r['success']:
+        return jsonify({'success': False, 'message': r['error']}), 409
+    Log.create(operator, 'POS 開班', f"store_id={sid} opening_cash={opening:g}")
+    return jsonify({'success': True, 'data': r['shift']}), 201
+
+
+@app_pos.route('/shift/close', methods=['POST'])
+@jwt_required()
+@require_role('admin', 'operator', 'cashier')
+@store_scoped
+def shift_close():
+    """
+    交班：輸入點鈔金額，回傳應有現金與差額
+    ---
+    tags:
+      - POS
+    security:
+      - Bearer: []
+    parameters:
+      - in: body
+        name: body
+        schema:
+          properties:
+            store_id:     {type: string}
+            counted_cash: {type: number}
+            note:         {type: string}
+    responses:
+      200: {description: "交班成功：{expected_cash, counted_cash, difference, cash_sales, cash_refunds, ...}"}
+      409: {description: 沒有營業中的班}
+    """
+    from src.models.shift import Shift
+    data = request.get_json(silent=True) or {}
+    sid, err = _shift_store_id(data)
+    if err:
+        return err
+    if data.get('counted_cash') in (None, ''):
+        return jsonify({'success': False, 'message': '請輸入點鈔金額'}), 400
+    try:
+        counted = _money(data.get('counted_cash'), '點鈔金額')
+    except ValueError as e:
+        return jsonify({'success': False, 'message': str(e)}), 400
+    operator = get_jwt_identity()
+    r = Shift.close(sid, operator, counted, str(data.get('note') or '')[:200])
+    if not r['success']:
+        return jsonify({'success': False, 'message': r['error']}), 409
+    s = r['shift']
+    Log.create(operator, 'POS 交班',
+               f"store_id={sid} expected={s['expected_cash']:g} counted={counted:g} diff={s['difference']:g}")
+    return jsonify({'success': True, 'data': s})
+
+
+@app_pos.route('/shifts', methods=['GET'])
+@jwt_required()
+@require_role('admin', 'operator')
+def shift_list():
+    """
+    交班紀錄（依店家隔離，新到舊）
+    ---
+    tags:
+      - POS
+    security:
+      - Bearer: []
+    parameters:
+      - {in: query, name: limit, type: integer}
+      - {in: query, name: offset, type: integer}
+    """
+    from src.models.shift import Shift
+    limit = max(1, min(request.args.get('limit', 50, type=int) or 50, 200))
+    offset = max(0, request.args.get('offset', 0, type=int) or 0)
+    return jsonify({'success': True, 'data': Shift.find_all(get_store_filter(), limit, offset)})
 
 
 # ─────────────────────────────────────────────────────────────

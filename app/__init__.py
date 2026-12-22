@@ -152,6 +152,12 @@ def _ensure_indexes():
         ('pos_orders',      [('client_request_id', ASCENDING)],
          {'name': 'pos_client_request', 'unique': True,
           'partialFilterExpression': {'client_request_id': {'$type': 'string'}}}),
+        # 收銀交班：一家店同時只能有一個營業中的班（共用錢櫃）
+        ('pos_shifts',      [('store_id', ASCENDING)],
+         {'name': 'pos_shift_open_store', 'unique': True,
+          'partialFilterExpression': {'status': 'open'}}),
+        ('pos_shifts',      [('store_id', ASCENDING), ('opened_at', DESCENDING)],
+         {'name': 'pos_shift_store_time'}),
         ('customer_orders', [('order_date', ASCENDING), ('created_at', DESCENDING)],
          {'name': 'cust_order_date_time'}),
         # 顧客點餐頁每 5 秒輪詢 /my-orders（find_by_table：table_no + order_date，依 created_at 排序）

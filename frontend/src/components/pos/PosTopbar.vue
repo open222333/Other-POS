@@ -22,6 +22,10 @@
       <button class="tb-btn tb-btn-history" @click="emit('show-history')" aria-label="銷售記錄" title="銷售記錄">
         <i class="bi bi-clock-history"></i><span class="tb-btn-text">銷售記錄</span>
       </button>
+      <button class="tb-btn" :class="{ 'tb-btn-warn': shiftOpen === false }" @click="emit('shift')"
+              :aria-label="shiftOpen ? '交班' : '開班'" :title="shiftOpen ? '交班（點鈔）' : '尚未開班：輸入零用金開班'">
+        <i class="bi bi-cash-stack"></i><span class="tb-btn-text">{{ shiftOpen ? '交班' : '開班' }}</span>
+      </button>
       <button class="tb-btn" @click="emit('switch-user')" aria-label="換人" title="換人登入（購物車保留）">
         <i class="bi bi-people"></i><span class="tb-btn-text">換人</span>
       </button>
@@ -46,6 +50,7 @@ const props = defineProps<{
   stores: { _id: string; name: string }[]
   menus:  any[]   // 已依目前店家過濾
   loggedIn: boolean
+  shiftOpen?: boolean | null   // null＝未知
 }>()
 
 const emit = defineEmits<{
@@ -55,6 +60,7 @@ const emit = defineEmits<{
   (e: 'login'): void
   (e: 'logout'): void   // [P14] 登出後留在 POS（回到可看不可操作）
   (e: 'switch-user'): void   // 換人：登出但保留購物車，直接開登入視窗
+  (e: 'shift'): void         // 開班／交班
 }>()
 
 const auth   = useAuthStore()
@@ -104,6 +110,7 @@ onUnmounted(() => clearInterval(clockTimer))
           display: flex; align-items: center; gap: 5px; white-space: nowrap; transition: background .15s; }
 .tb-btn:hover { background: #3a4060; }
 .tb-btn.danger { border-color: #7f1d1d; color: #fca5a5; }
+.tb-btn.tb-btn-warn { border-color: #b45309; color: #fcd34d; }
 .tb-btn.danger:hover { background: #7f1d1d; }
 .tb-btn.tb-btn-login { background: #4f6ef7; border-color: #4f6ef7; color: #fff; font-size: 1rem; font-weight: 700; padding: 6px 18px; }
 .tb-btn.tb-btn-login:hover { background: #3a56d4; }

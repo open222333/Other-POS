@@ -61,7 +61,7 @@
 
 ### 推薦實作功能
 
-- [ ] **收銀交班／開關帳**：收銀員開班時輸入零用金，交班時點鈔，系統依現金收入（日結已改成 `cash_amount − change_amount`）算出差額並留紀錄。涉及：`src/models/pos.py`、新的 `pos_shifts` collection、`components/pos/PosTopbar.vue`。優先度：中。加入：2026-12-13
+- [x] **收銀交班／開關帳**：收銀員開班時輸入零用金，交班時點鈔，系統依現金收入（日結已改成 `cash_amount − change_amount`）算出差額並留紀錄。涉及：`src/models/pos.py`、新的 `pos_shifts` collection、`components/pos/PosTopbar.vue`。優先度：中。加入：2026-12-13 （✅ 2026-12-22 已處理：新增 pos_shifts 與 /pos/shift/current、/open、/close、/pos/shifts；POS 頂列「開班／交班」，交班顯示應有現金（零用金＋現金收入－現金退款）與差額）
 - [x] **帳號層級的登入保護**：目前只有依 IP 的限流（`app/auth/view.py:14`），從分散 IP 對同一帳號暴力破解擋不住。建議：同一帳號連續失敗 N 次就暫時鎖定（Redis 計數），並記入操作紀錄。優先度：中。加入：2026-12-13 （✅ 2026-12-22 已處理：同一帳號 15 分鐘內連續 5 次失敗鎖 15 分鐘（Redis 計數，回 429），寫入操作紀錄；不存在的帳號也計數）
 - [ ] **前端路由依使用者模板擋頁面**：`pagesEnabled` 只用來隱藏側欄（`stores/auth.ts:35`），`router/index.ts` 的 `beforeEach` 只檢查有沒有登入，直接輸入網址仍可進入模板關閉的頁面（後端權限仍有效，但畫面會出現一堆 403）。建議：在 `beforeEach` 依 `nav.ts` 的 key 和 `auth.canSee()` 導回可用頁面；可和 P15 一起做。優先度：低。加入：2026-12-13 （🔄 2026-12-14 部分處理，commit 5ecf24e：`router/index.ts` 已擋 cashier 進 `/admin`（導回 POS）、登入後只導回 `/admin/*`；**未完成**：仍未依 `pagesEnabled`／`auth.canSee()` 擋模板關閉的頁面）
 - [ ] **使用手冊改寫成 POS 版**：`/docs/`（`app/templates/docs/index.html`）仍是 WMS 版，約 54 處提到庫存、倉庫、出入庫（ARCHITECTURE.md 已註明待改寫）。建議：改寫成 POS 操作手冊（收銀、掃碼點餐、外送、發票、日結），或改由前端頁面呈現。優先度：低。加入：2026-12-13

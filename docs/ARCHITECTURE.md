@@ -26,6 +26,7 @@ delivery_mappings ── menu_id + menu_item_id
 delivery_settings ── store_ref / mapping_template_id / store_id / vendor_code
 delivery_mapping_templates（品項對應模板，可跨分店共用）
 invoices ── order_id → pos_orders
+pos_shifts ── store_id（收銀交班：一家店同時只有一個 status=open 的班，partial 唯一索引）
 logs（操作紀錄）；system_settings（key-value）；counters（流水號）
 
 Redis:
