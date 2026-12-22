@@ -5,22 +5,13 @@ Collection: invoices
 from datetime import datetime
 from bson import ObjectId
 from src.mongo import get_db
+from src.models._serialize import to_json
 # [REFACTOR] 狀態字串改由 src/constants.py 統一管理
 from src.constants import InvoiceStatus
 
 
 def _fmt(doc) -> dict:
-    if doc is None:
-        return None
-    d = {k: v for k, v in doc.items() if k != '_id'}
-    d['_id'] = str(doc['_id'])
-    if d.get('store_id'):
-        d['store_id'] = str(d['store_id'])
-    d.pop('active_order_id', None)
-    for key in ('created_at', 'issued_at', 'voided_at'):
-        if key in d and d[key]:
-            d[key] = d[key].isoformat() + 'Z'
-    return d
+    return to_json(doc, oid_keys=('store_id',), drop=('active_order_id',))
 
 
 class Invoice:

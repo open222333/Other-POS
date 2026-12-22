@@ -1,6 +1,7 @@
 from datetime import datetime
 from bson import ObjectId
 from src.mongo import get_db
+from src.models._serialize import to_json
 
 
 class StoreRole:
@@ -66,12 +67,4 @@ class StoreRole:
     def _serialize(doc: dict) -> dict | None:
         if not doc:
             return None
-        out = {'_id': str(doc['_id'])}
-        for k, v in doc.items():
-            if k == '_id':
-                continue
-            if isinstance(v, datetime):
-                out[k] = v.isoformat()
-            else:
-                out[k] = v
-        return out
+        return to_json(doc)

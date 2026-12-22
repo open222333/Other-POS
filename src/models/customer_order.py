@@ -6,6 +6,7 @@ Collection: customer_orders
 from datetime import datetime, timedelta
 from bson import ObjectId
 from src.mongo import get_db
+from src.models._serialize import to_json, iso_utc
 # [REFACTOR] 狀態集合與標籤遷移至 src/constants.py 統一管理，此處保留別名維持既有 import 相容
 from src.constants import CustomerOrderStatus
 from src.timeutil import local_today_str
@@ -16,24 +17,9 @@ ORDER_STATUS_LABEL = CustomerOrderStatus.LABELS
 
 
 def _fmt(doc) -> dict:
-    if doc is None:
-        return None
-    d = {}
-    for k, v in doc.items():
-        if k == '_id':
-            continue
-        if isinstance(v, datetime):
-            d[k] = v.isoformat()
-        elif k == 'status_log' and isinstance(v, list):
-            d[k] = [
-                {**e, 'at': e['at'].isoformat() if isinstance(e.get('at'), datetime) else e.get('at')}
-                for e in v
-            ]
-        elif k == 'store_id' and v is not None:
-            d[k] = str(v)
-        else:
-            d[k] = v
-    d['_id'] = str(doc['_id'])
+    d = to_json(doc, oid_keys=('store_id',))
+    if d and isinstance(d.get('status_log'), list):
+        d['status_log'] = [{**e, 'at': iso_utc(e.get('at'))} for e in d['status_log']]
     return d
 
 

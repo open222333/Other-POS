@@ -1,6 +1,7 @@
 import re
 from datetime import datetime, timedelta
 from src.mongo import get_db
+from src.models._serialize import to_json, parse_iso
 
 
 class Log:
@@ -29,10 +30,7 @@ class Log:
 
     @staticmethod
     def _fmt_row(log: dict) -> dict:
-        log['_id'] = str(log['_id'])
-        if 'created_at' in log and isinstance(log['created_at'], datetime):
-            log['created_at'] = log['created_at'].isoformat()
-        return log
+        return to_json(log)
 
     @classmethod
     def find_all(cls, limit: int = 200,
@@ -143,7 +141,7 @@ class Log:
             else:
                 success = bool(success_raw)
             try:
-                created_at = datetime.fromisoformat(str(r.get('created_at', '')))
+                created_at = parse_iso(r.get('created_at', ''))   # 匯出檔的時間帶 'Z'
             except (ValueError, TypeError):
                 created_at = datetime.utcnow()
             docs.append({

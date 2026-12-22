@@ -1,6 +1,7 @@
 from datetime import datetime
 from bson import ObjectId
 from src.mongo import get_db
+from src.models._serialize import iso_utc
 
 ROLES = ['admin', 'operator', 'viewer']
 
@@ -103,5 +104,5 @@ class UserTemplate:
             'description':   doc.get('description', ''),
             'pages_enabled': doc.get('pages_enabled', {}),
             'is_system':     doc.get('is_system', False),
-            'created_at':    created.isoformat() if created else '',
+            'created_at':    iso_utc(created) if created else '',
         }

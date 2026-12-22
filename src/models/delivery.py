@@ -8,6 +8,7 @@ Collections:
 from datetime import datetime
 from bson import ObjectId
 from src.mongo import get_db
+from src.models._serialize import to_json
 # [REFACTOR] 狀態集合與 terminal state guard 遷移至 src/constants.py 統一管理
 from src.constants import DeliveryOrderStatus
 from src.timeutil import local_today_str
@@ -27,17 +28,8 @@ def _gen_order_no(platform: str) -> str:
 
 
 def _fmt(doc) -> dict:
-    if doc is None:
-        return None
-    d = {k: v for k, v in doc.items() if k != '_id'}
-    d['_id'] = str(doc['_id'])
-    for key in ('created_at', 'updated_at', 'synced_at'):
-        if key in d and d[key]:
-            d[key] = d[key].isoformat() + 'Z'
-    for oid_key in ('product_id', 'menu_id', 'menu_item_id', 'store_ref'):   # product_id：WMS 舊資料
-        if oid_key in d and d[oid_key]:
-            d[oid_key] = str(d[oid_key])
-    return d
+    # product_id：WMS 舊資料
+    return to_json(doc, oid_keys=('product_id', 'menu_id', 'menu_item_id', 'store_ref'))
 
 
 # ─────────────────────────────────────────────────────────────

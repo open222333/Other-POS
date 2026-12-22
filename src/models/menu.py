@@ -10,6 +10,7 @@ Collection: menus
 from datetime import datetime
 from bson import ObjectId
 from src.mongo import get_db
+from src.models._serialize import to_json
 import re
 import uuid
 
@@ -71,13 +72,7 @@ def _parse_customizations(raw: list) -> list:
 def _fmt_menu(doc) -> dict:
     if doc is None:
         return None
-    d = {k: v for k, v in doc.items() if k != '_id'}
-    d['_id'] = str(doc['_id'])
-    if d.get('store_id'):
-        d['store_id'] = str(d['store_id'])
-    for key in ('created_at', 'updated_at'):
-        if key in d and d[key]:
-            d[key] = d[key].isoformat() + 'Z'
+    d = to_json(doc, oid_keys=('store_id',))
 
     # 確保 option_groups 欄位存在（舊資料向下相容）
     if 'option_groups' not in d:

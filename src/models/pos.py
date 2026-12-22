@@ -2,6 +2,7 @@ from datetime import datetime
 from bson import ObjectId
 from bson.errors import InvalidId
 from src.mongo import get_db
+from src.models._serialize import to_json, iso_utc, parse_iso
 # [REFACTOR] 狀態字串改由 src/constants.py 統一管理
 from src.constants import PosOrderStatus, OrderType
 from src.timeutil import local_today_str, TZ_NAME
@@ -36,14 +37,7 @@ def _gen_order_no() -> str:
 def _fmt(doc) -> dict:
     if doc is None:
         return None
-    d = {k: v for k, v in doc.items() if k != '_id'}
-    d['_id'] = str(doc['_id'])
-    for key in ('warehouse_id', 'store_id'):   # warehouse_id：自 WMS 遷移的舊銷售單才有
-        if key in d and d[key]:
-            d[key] = str(d[key])
-    for key in ('created_at', 'refunded_at'):
-        if key in d and d[key]:
-            d[key] = d[key].isoformat() + 'Z'
+    d = to_json(doc, oid_keys=('warehouse_id', 'store_id'))   # warehouse_id：自 WMS 遷移的舊銷售單才有
     # 確保 source 欄位存在（舊資料向下相容）
     d.setdefault('source', 'pos')
     # 第三方交易號：舊資料存在 linepay_transaction_id（全支付也用這個欄位，名稱誤導）
@@ -308,7 +302,7 @@ class PosOrder:
         sid = str(cls._col().insert_one(order_doc).inserted_id)
 
         order_doc['_id'] = sid
-        order_doc['created_at'] = now.isoformat() + 'Z'
+        order_doc['created_at'] = iso_utc(now)
         if 'store_id' in order_doc:
             order_doc['store_id'] = str(order_doc['store_id'])
         return {'success': True, 'order': order_doc}
@@ -545,7 +539,7 @@ class PosOrder:
 
             try:
                 raw_ts = str(r.get('created_at') or '').rstrip('Z')
-                created_at = datetime.fromisoformat(raw_ts) if raw_ts else datetime.utcnow()
+                created_at = parse_iso(raw_ts) if raw_ts else datetime.utcnow()
             except (ValueError, TypeError):
                 created_at = datetime.utcnow()
 
