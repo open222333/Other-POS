@@ -31,6 +31,7 @@ const posDefaultStoreId  = ref('')
 const settings           = ref<Record<string, any> | null>(null)
 const discountPresets    = ref<DiscountPreset[]>([])
 const logRetentionDays   = ref(0)
+const posIdleLock        = ref<number>(10)   // POS 閒置自動登出（分鐘，0＝關閉）
 const logLastCleanup     = ref<string | null>(null)
 
 // ── Load ─────────────────────────────────────────────────
@@ -50,6 +51,7 @@ async function load() {
     posDefaultMenuId.value   = s.pos_default_menu_id   || ''
     posDefaultStoreId.value  = s.pos_default_store_id  || ''
     logRetentionDays.value   = Number(s.log_retention_days ?? 0)
+    posIdleLock.value        = Number(s.pos_idle_lock_minutes ?? 10)
     logLastCleanup.value     = s.log_last_cleanup_at   || null
     discountPresets.value    = s.pos_discount_presets  || []
   } catch {
@@ -66,6 +68,7 @@ async function savePosSettings() {
     await http.put('/settings/', {
       pos_default_menu_id:  posDefaultMenuId.value  || null,
       pos_default_store_id: posDefaultStoreId.value || null,
+      pos_idle_lock_minutes: Number(posIdleLock.value) || 0,
     })
     // 同步更新 auth store 的作業店家
     if (posDefaultStoreId.value) {
@@ -103,6 +106,13 @@ onMounted(load)
             <div class="form-text mt-2">
               <span class="badge bg-primary me-1">POS 收銀台</span>
               登入後自動帶入此菜單（需屬於該店家或為共用菜單）；未指定時使用店家的第一份菜單。
+            </div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label fw-semibold" for="pos-idle-lock">閒置自動登出（分鐘）</label>
+            <input id="pos-idle-lock" v-model.number="posIdleLock" type="number" min="0" max="240" class="form-control wpx-120" />
+            <div class="form-text mt-2">
+              POS 超過這段時間沒有操作就自動登出（購物車保留），下一位員工需重新登入；0＝不自動登出。
             </div>
           </div>
           <div class="mb-4">

@@ -165,6 +165,8 @@ def pos_bootstrap():
         'discount_presets': SystemSettings.get('pos_discount_presets') or [],
         'default_menu_id':  default_menu_id,
         'invoice':          pos_invoice_flags(sid),
+        # 閒置自動登出（分鐘，0＝關閉）：共用平板上避免下一位員工用前一位的帳號結帳、退款
+        'idle_lock_minutes': int(SystemSettings.get('pos_idle_lock_minutes', DEFAULT_IDLE_LOCK_MINUTES) or 0),
     }})
     resp.headers['Cache-Control'] = 'no-store'
     return resp
@@ -464,6 +466,8 @@ def refund_sale(sid):
 # ─────────────────────────────────────────────────────────────
 #  POS 付款方式設定
 # ─────────────────────────────────────────────────────────────
+
+DEFAULT_IDLE_LOCK_MINUTES = 10
 
 _DEFAULT_PAY_METHODS = [
     {'id': 'cash', 'label': '現金', 'enabled': True, 'has_cash': True, 'sort_order': 0},

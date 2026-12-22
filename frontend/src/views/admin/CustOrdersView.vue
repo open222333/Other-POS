@@ -121,13 +121,33 @@ function formatItems(items: CustOrderItem[]): string {
   return items.map(i => `${i.item_name} ×${i.qty}`).join('、')
 }
 
+// 自動刷新：每 10 秒只問變更版本（/customer-order/version），有變才重抓；分頁在背景時暫停
+let lastVersion = ''
+async function pollChanges() {
+  if (document.hidden || loading.value) return
+  try {
+    const v = (await http.get('/customer-order/version')).data?.version || ''
+    if (v && v !== lastVersion) {
+      const first = !lastVersion
+      lastVersion = v
+      if (!first) await loadOrders(false, true)
+    }
+  } catch { /* 下次再試 */ }
+}
+function onVisibility() {
+  if (!document.hidden) pollChanges()   // 切回分頁時立刻檢查一次
+}
+
 onMounted(() => {
   loadOrders()
-  refreshTimer = setInterval(() => loadOrders(false, true), 10000)
+  pollChanges()
+  refreshTimer = setInterval(pollChanges, 10000)
+  document.addEventListener('visibilitychange', onVisibility)
 })
 
 onUnmounted(() => {
   if (refreshTimer) clearInterval(refreshTimer)
+  document.removeEventListener('visibilitychange', onVisibility)
 })
 </script>
 

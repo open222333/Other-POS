@@ -17,6 +17,7 @@
       @show-history="showHistory = true"
       @login="openLogin()"
       @logout="handleLogout"
+      @switch-user="switchUser"
     />
 
     <!-- ── Main ──────────────────────────────────────── -->
@@ -370,6 +371,31 @@ function handleLogout() {
   showPayment.value = false
   bootPublic()
 }
+// 換人：登出但保留購物車與作業店家，直接開登入視窗
+function switchUser() {
+  auth.logout()
+  showHistory.value = false
+  showPayment.value = false
+  openLogin('換人登入（購物車內容會保留）')
+}
+
+// ── 閒置自動登出（共用平板）：超過設定分鐘數沒有操作就登出，購物車保留 ──
+const idleLockMinutes = ref(0)
+let lastActivity = Date.now()
+let idleTimer: ReturnType<typeof setInterval> | null = null
+function markActivity() { lastActivity = Date.now() }
+function checkIdle() {
+  const mins = idleLockMinutes.value
+  if (!mins || !loggedIn.value || showLogin.value) return
+  if (Date.now() - lastActivity >= mins * 60_000) {
+    auth.logout()
+    showHistory.value = false
+    showPayment.value = false
+    openLogin(`閒置超過 ${mins} 分鐘已自動登出，請重新登入（購物車內容會保留）`)
+  }
+}
+const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'touchstart'] as const
+
 // 操作中登入過期（refresh 也失敗）：保留購物車，請重新登入
 function onUnauthorized() {
   auth.logout()
@@ -417,6 +443,8 @@ async function bootLoggedIn() {
     const enabled = (d.payment_methods || []).filter((m: any) => m.enabled !== false)
     if (enabled.length) payMethods.value = enabled
     // [REFACTOR] 預設付款方式改由 PosPaymentModal（usePosPayment）watch payMethods 設定
+    idleLockMinutes.value = Number(d.idle_lock_minutes ?? 0)
+    markActivity()
     invoiceEnabled.value  = !!d.invoice?.enabled
     invAutoIssue.value    = !!d.invoice?.auto_issue
     discountPresets.value = d.discount_presets || []
@@ -437,9 +465,15 @@ async function bootLoggedIn() {
 onMounted(() => {
   // [REFACTOR] 時鐘與掃描框 focus 移至 PosTopbar
   window.addEventListener('app:unauthorized', onUnauthorized)
+  ACTIVITY_EVENTS.forEach(ev => window.addEventListener(ev, markActivity, { passive: true }))
+  idleTimer = setInterval(checkIdle, 15_000)
   boot()
 })
-onUnmounted(() => window.removeEventListener('app:unauthorized', onUnauthorized))
+onUnmounted(() => {
+  window.removeEventListener('app:unauthorized', onUnauthorized)
+  ACTIVITY_EVENTS.forEach(ev => window.removeEventListener(ev, markActivity))
+  if (idleTimer) clearInterval(idleTimer)
+})
 </script>
 
 <style scoped>

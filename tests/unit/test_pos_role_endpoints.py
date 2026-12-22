@@ -68,3 +68,13 @@ def test_pos_bootstrap_cashier(client, make_headers, db):
     body = r.get_data(as_text=True)
     assert 'hash_key' not in body and '"K"' not in body
     assert client.get(f'/pos/bootstrap?store_id={sb}', headers=h).status_code == 404
+
+
+def test_pos_bootstrap_idle_lock_minutes(client, make_headers, admin_headers):
+    h = make_headers('cashier')
+    assert client.get('/pos/bootstrap', headers=h).get_json()['data']['idle_lock_minutes'] == 10   # 預設
+    assert client.put('/settings/', headers=admin_headers, json={'pos_idle_lock_minutes': 3}).status_code == 200
+    assert client.get('/pos/bootstrap', headers=h).get_json()['data']['idle_lock_minutes'] == 3
+    assert client.put('/settings/', headers=admin_headers, json={'pos_idle_lock_minutes': 'x'}).status_code == 400
+    client.put('/settings/', headers=admin_headers, json={'pos_idle_lock_minutes': 0})
+    assert client.get('/pos/bootstrap', headers=h).get_json()['data']['idle_lock_minutes'] == 0

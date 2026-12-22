@@ -22,6 +22,9 @@
       <button class="tb-btn tb-btn-history" @click="emit('show-history')" aria-label="銷售記錄" title="銷售記錄">
         <i class="bi bi-clock-history"></i><span class="tb-btn-text">銷售記錄</span>
       </button>
+      <button class="tb-btn" @click="emit('switch-user')" aria-label="換人" title="換人登入（購物車保留）">
+        <i class="bi bi-people"></i><span class="tb-btn-text">換人</span>
+      </button>
       <button class="tb-btn danger" @click="emit('logout')" aria-label="登出" title="登出">
         <i class="bi bi-box-arrow-right"></i><span class="tb-btn-text">登出</span>
       </button>
@@ -51,6 +54,7 @@ const emit = defineEmits<{
   (e: 'show-history'): void
   (e: 'login'): void
   (e: 'logout'): void   // [P14] 登出後留在 POS（回到可看不可操作）
+  (e: 'switch-user'): void   // 換人：登出但保留購物車，直接開登入視窗
 }>()
 
 const auth   = useAuthStore()

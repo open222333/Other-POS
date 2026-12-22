@@ -49,3 +49,22 @@ def test_old_sse_endpoint_removed(client):
     r = client.get('/customer-order/customer-stream?token=x')
     assert r.status_code in (401, 404)
     assert 'text/event-stream' not in r.headers.get('Content-Type', '')
+
+
+def test_orders_version_changes_and_is_store_scoped(client, make_headers, db):
+    """後台訂單頁輪詢用版本：本店有新單或狀態變更才會變，他店變動不影響"""
+    from datetime import datetime
+    from bson import ObjectId
+    from tests.unit.helpers import create_store
+    sa, sb = create_store(name='A'), create_store(name='B')
+    h = make_headers('operator', store_ids=[sa])
+    v0 = client.get('/customer-order/version', headers=h).get_json()['version']
+    db['customer_orders'].insert_one({'store_id': ObjectId(sb), 'status': 'pending',
+                                      'created_at': datetime.utcnow(), 'updated_at': datetime.utcnow()})
+    assert client.get('/customer-order/version', headers=h).get_json()['version'] == v0
+    oid = db['customer_orders'].insert_one({'store_id': ObjectId(sa), 'status': 'pending',
+                                            'created_at': datetime(2026, 1, 1), 'updated_at': datetime(2026, 1, 1)}).inserted_id
+    v1 = client.get('/customer-order/version', headers=h).get_json()['version']
+    assert v1 != v0
+    db['customer_orders'].update_one({'_id': oid}, {'$set': {'updated_at': datetime(2026, 1, 2)}})
+    assert client.get('/customer-order/version', headers=h).get_json()['version'] != v1

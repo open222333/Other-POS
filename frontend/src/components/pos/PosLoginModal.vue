@@ -16,12 +16,12 @@
           </div>
           <div class="mb-3">
             <label class="form-label" for="pos-login-pwd">密碼</label>
-            <input id="pos-login-pwd" v-model="form.password" type="password"
+            <input id="pos-login-pwd" ref="pwdInput" v-model="form.password" type="password"
                    class="form-control form-control-lg" autocomplete="current-password" required />
           </div>
           <div class="mb-3 form-check">
-            <input id="pos-login-remember" v-model="form.rememberMe" type="checkbox" class="form-check-input" />
-            <label class="form-check-label small text-muted" for="pos-login-remember">記住我（30 天）</label>
+            <input id="pos-login-remember" v-model="form.rememberUser" type="checkbox" class="form-check-input" />
+            <label class="form-check-label small text-muted" for="pos-login-remember">記住帳號（這台裝置）</label>
           </div>
           <div v-if="errMsg" class="alert alert-danger py-2 small mb-3">{{ errMsg }}</div>
           <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold" :disabled="loading">
@@ -45,7 +45,11 @@ const emit = defineEmits<{
 }>()
 
 const auth      = useAuthStore()
-const form      = reactive({ username: '', password: '', rememberMe: false })
+// POS 在共用平板上：只記住帳號，不發 30 天 refresh token（避免下一位員工沿用前一位的登入）
+const REMEMBER_KEY = 'pos_last_username'
+let saved = ''
+try { saved = localStorage.getItem(REMEMBER_KEY) || '' } catch { /* 無痕模式等 */ }
+const form      = reactive({ username: saved, password: '', rememberUser: !!saved })
 const loading   = ref(false)
 const errMsg    = ref('')
 const userInput = ref<HTMLInputElement | null>(null)
@@ -54,7 +58,11 @@ async function submit() {
   errMsg.value  = ''
   loading.value = true
   try {
-    await auth.login(form.username, form.password, form.rememberMe)
+    await auth.login(form.username, form.password, false)
+    try {
+      if (form.rememberUser) localStorage.setItem(REMEMBER_KEY, form.username)
+      else localStorage.removeItem(REMEMBER_KEY)
+    } catch { /* ignore */ }
     emit('success')
   } catch (e: any) {
     errMsg.value = e?.response?.data?.message ?? '登入失敗，請確認帳號密碼'
@@ -63,7 +71,8 @@ async function submit() {
   }
 }
 
-onMounted(() => userInput.value?.focus())
+const pwdInput = ref<HTMLInputElement | null>(null)
+onMounted(() => (form.username ? pwdInput.value : userInput.value)?.focus())
 </script>
 
 <style scoped>

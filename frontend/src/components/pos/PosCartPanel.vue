@@ -42,12 +42,13 @@
           </div>
         </div>
         <div class="cart-qty-ctrl">
-          <button class="qty-btn" @click="emit('change-qty', idx, -1)">－</button>
+          <button class="qty-btn" :aria-label="`減少 ${row.item.name}`" @click="emit('change-qty', idx, -1)">－</button>
           <span class="qty-val qty-val-click" @click.stop="emit('open-qty-numpad', idx)">{{ row.quantity }}</span>
-          <button class="qty-btn" @click="emit('change-qty', idx, 1)">＋</button>
+          <button class="qty-btn" :aria-label="`增加 ${row.item.name}`" @click="emit('change-qty', idx, 1)">＋</button>
         </div>
         <div class="cart-price">NT$ {{ rowPrice(row) * row.quantity }}</div>
-        <i class="bi bi-x-circle cart-del" @click="emit('remove', idx)"></i>
+        <button type="button" class="cart-del" :aria-label="`移除 ${row.item.name}`" title="移除"
+                @click="emit('remove', idx)"><i class="bi bi-x-circle"></i></button>
       </div>
     </div>
 
@@ -155,12 +156,13 @@ const discountModel = computed({
 .cart-name    { font-size: .85rem; font-weight: 600; color: #1e2235; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cart-options { font-size: .7rem; color: #6366f1; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cart-qty-ctrl { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-.qty-btn { width: 30px; height: 30px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8f9fb; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: .1s; font-weight: 600; }
+.qty-btn { width: 36px; height: 36px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8f9fb; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: .1s; font-weight: 600; }
 .qty-btn:hover { background: #e8eaf0; }
 .qty-val { min-width: 28px; text-align: center; font-weight: 700; font-size: .88rem; }
 .cart-price { font-size: .88rem; font-weight: 800; color: var(--accent); min-width: 72px; text-align: right; flex-shrink: 0; }
-.cart-del { color: #d1d5db; cursor: pointer; font-size: 1rem; padding: 4px; border-radius: 6px; transition: color .1s; flex-shrink: 0; }
-.cart-del:hover { color: #ef4444; }
+.cart-del { color: #9ca3af; cursor: pointer; font-size: 1.1rem; width: 36px; height: 36px; border: 0; background: none;
+            display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; transition: color .1s; flex-shrink: 0; }
+.cart-del:hover, .cart-del:focus-visible { color: #ef4444; background: #fef2f2; }
 #cart-footer { flex-shrink: 0; padding: 14px 16px; border-top: 2px solid #f3f4f6; background: #fff; }
 .cf-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .cf-label { font-size: .83rem; color: #6b7280; }
@@ -202,4 +204,11 @@ const discountModel = computed({
 .tb-btn:hover { background: #3a4060; }
 .tb-btn.danger { border-color: #7f1d1d; color: #fca5a5; }
 .tb-btn.danger:hover { background: #7f1d1d; }
+/* 平板／手機（觸控）：觸控目標至少 44px */
+@media (pointer: coarse) {
+  .qty-btn, .cart-del { width: 44px; height: 44px; }
+  .qty-val-click { min-width: 36px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .disc-btn { min-height: 44px; padding: 8px 16px; font-size: .85rem; }
+  .cart-row { gap: 6px; }
+}
 </style>

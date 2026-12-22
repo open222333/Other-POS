@@ -11,6 +11,7 @@ app_settings = Blueprint('app_settings', __name__)
 
 ALLOWED_SETTINGS_KEYS = {
     'pos_default_menu_id', 'pos_default_store_id', 'pos_discount_presets',
+    'pos_idle_lock_minutes',
     'log_retention_days', 'log_last_cleanup_at',
     'pos_payment_methods', 'table_tokens', 'qr_token_ttl_hours',
     'qr_token_last_refresh', 'qr_order_base_url',
@@ -73,6 +74,11 @@ def update_settings():
         return jsonify({'success': False, 'message': '無設定內容'}), 400
 
     data = {k: v for k, v in data.items() if k in ALLOWED_SETTINGS_KEYS}
+    if 'pos_idle_lock_minutes' in data:
+        try:
+            data['pos_idle_lock_minutes'] = max(0, min(int(data['pos_idle_lock_minutes']), 240))
+        except (TypeError, ValueError):
+            return jsonify({'success': False, 'message': '閒置自動登出分鐘數需為整數（0＝不自動登出）'}), 400
     if not data:
         return jsonify({'success': False, 'message': '無有效的設定鍵值'}), 400
 

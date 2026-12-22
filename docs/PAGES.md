@@ -18,7 +18,7 @@
 | 路由 | 檔案 | 功能 |
 |------|------|------|
 | `/admin/dashboard` | `DashboardView.vue` | 營業概況：日/週/月/年營業額、單數、客單價、退款、來源分布、熱銷品項、近期銷售、待處理掃碼/外送訂單 |
-| `/admin/cust-orders` | `CustOrdersView.vue` | 顧客訂單管理，SSE 即時推送，狀態流轉自動產生 POS 單 |
+| `/admin/cust-orders` | `CustOrdersView.vue` | 顧客訂單管理：每 10 秒檢查變更版本（`/customer-order/version`），有變才重抓，分頁在背景時暫停；狀態流轉自動產生 POS 單 |
 | `/admin/pos-sales` | `PosSalesView.vue` | POS 銷售紀錄，CSV 匯出/匯入，退款 |
 | `/admin/pos-report` | `PosReportView.vue` | POS 銷售報表，日/週/月/年（台灣時間分日）＋每小時營業額、品項排行、訂單類型 [P10][P11] |
 | `/admin/menus` | `MenusView.vue` | 菜單全功能編輯：菜單/分類/選項組/品項，JSON 匯出/匯入 |

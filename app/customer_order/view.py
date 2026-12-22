@@ -463,6 +463,35 @@ def list_orders():
     return jsonify({'success': True, 'data': data})
 
 
+# ── 需登入：訂單列表的變更版本（後台輪詢用）──────────
+@app_customer_order.route('/version', methods=['GET'])
+@jwt_required()
+@store_scoped
+def orders_version():
+    """
+    回傳本店訂單的變更版本（筆數＋最後更新時間）。後台訂單頁每 10 秒只問這支，
+    版本變了才重抓列表與統計（原本每 10 秒全量重抓最多 500 筆＋統計）。
+    ---
+    tags:
+      - CustomerOrder
+    security:
+      - Bearer: []
+    responses:
+      200: {description: "{version}"}
+    """
+    from src.mongo import get_db
+    col = get_db()['customer_orders']
+    scope = get_store_filter()
+    last = col.find_one(scope, {'updated_at': 1, 'created_at': 1}, sort=[('updated_at', -1)])
+    stamp = ''
+    if last:
+        stamp = str(last.get('updated_at') or last.get('created_at') or '')
+    version = f"{col.count_documents(scope)}:{stamp}"
+    resp = jsonify({'success': True, 'version': version})
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
+
 # ── 需登入：廚房用（待處理 + 處理中）────────────────
 @app_customer_order.route('/active', methods=['GET'])
 @jwt_required()
