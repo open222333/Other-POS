@@ -68,3 +68,13 @@ def test_breakdown_store_filter(db):
     ])
     r = PosOrder.breakdown(datetime(2026, 1, 1), datetime(2026, 1, 3), store_filter={'store_id': sa})
     assert sum(h['amount'] for h in r['hourly']) == 10
+
+
+def test_breakdown_by_payment(db):
+    from src.models.pos import PosOrder
+    rows = [('cash', 100), ('cash', 50), ('linepay', 80), ('zpay', 30)]
+    db['pos_orders'].insert_many([{**_doc(datetime(2026, 1, 2, 3), t, []), 'payment_type': p} for p, t in rows]
+                                 + [{**_doc(datetime(2026, 1, 2, 3), 999, [], status='refunded'), 'payment_type': 'cash'}])
+    r = PosOrder.breakdown(datetime(2026, 1, 1), datetime(2026, 1, 3))
+    assert {x['payment_type']: (x['orders'], x['amount']) for x in r['by_payment']} == \
+        {'cash': (2, 150), 'linepay': (1, 80), 'zpay': (1, 30)}

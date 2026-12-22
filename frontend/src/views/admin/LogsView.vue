@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue'
 import http from '@/api'
 import { useToastStore } from '@/stores/toast'
-import { fmtDate } from '@/utils/format'
+import { fmtDate, localDateStr } from '@/utils/format'
 
 const toast   = useToastStore()
 const logs    = ref<any[]>([])
@@ -57,7 +57,7 @@ async function exportCsv() {
     // 取伺服器指定的檔名（或自訂）
     const cd   = res.headers.get('Content-Disposition') || ''
     const match = cd.match(/filename="?([^"]+)"?/)
-    const name  = match ? match[1] : `logs_${new Date().toISOString().slice(0, 10)}.csv`
+    const name  = match ? match[1] : `logs_${localDateStr()}.csv`
 
     const url = URL.createObjectURL(blob)
     const a   = document.createElement('a')

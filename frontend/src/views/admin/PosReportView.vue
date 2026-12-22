@@ -4,9 +4,11 @@ import type { HourRow, ItemRow, TypeRow } from '@/components/pos/SalesBreakdown.
 import { ref, computed, onMounted } from 'vue'
 import http from '@/api'
 import { useToastStore } from '@/stores/toast'
-import { fmtDate, fmtMoney } from '@/utils/format'
+import { fmtDate, fmtMoney, localDateStr, localMonthStr, SALE_STATUS_LABEL, SALE_STATUS_COLOR } from '@/utils/format'
+import { usePayLabels } from '@/composables/usePayLabels'
 
 const toast = useToastStore()
+const { payLabel } = usePayLabels()
 
 type Period = 'day' | 'week' | 'month' | 'year'
 
@@ -42,6 +44,7 @@ interface SummaryData {
   hourly?: HourRow[]          // [P10]
   top_items?: ItemRow[]       // [P10]
   by_order_type?: TypeRow[]   // [P11]
+  by_payment?: { payment_type: string; orders: number; amount: number }[]
 }
 
 const report  = ref<SummaryData | null>(null)
@@ -50,8 +53,8 @@ const loading = ref(false)
 // ── 期間選擇 ────────────────────────────────────────────
 const period  = ref<Period>('day')
 
-function todayStr()       { return new Date().toISOString().slice(0, 10) }
-function currentMonth()   { return new Date().toISOString().slice(0, 7) }
+function todayStr()       { return localDateStr() }
+function currentMonth()   { return localMonthStr() }
 function currentYear()    { return String(new Date().getFullYear()) }
 
 const selDate  = ref(todayStr())      // day / week 共用
@@ -75,19 +78,10 @@ const periodLabel = computed(() => {
   }
 })
 
-// 付款方式彙總（從 orders 計算）
+// 付款方式彙總：後端 aggregation 依 payment_type 分組（日／週／月／年都有）
 interface PayBreak { payment_type: string; count: number; total: number }
-const payBreakdown = computed<PayBreak[]>(() => {
-  if (!report.value?.orders?.length) return []
-  const map: Record<string, { count: number; total: number }> = {}
-  for (const o of report.value.orders) {
-    const k = o.payment_type || 'unknown'
-    if (!map[k]) map[k] = { count: 0, total: 0 }
-    map[k].count++
-    map[k].total += o.total_amount || 0
-  }
-  return Object.entries(map).map(([payment_type, v]) => ({ payment_type, ...v }))
-})
+const payBreakdown = computed<PayBreak[]>(() =>
+  (report.value?.by_payment || []).map(p => ({ payment_type: p.payment_type, count: p.orders, total: p.amount })))
 
 // ── 查詢 ─────────────────────────────────────────────
 async function loadReport() {
@@ -247,7 +241,7 @@ onMounted(loadReport)
               </thead>
               <tbody>
                 <tr v-for="pm in payBreakdown" :key="pm.payment_type">
-                  <td>{{ pm.payment_type }}</td>
+                  <td>{{ payLabel(pm.payment_type) }}</td>
                   <td class="text-end">{{ pm.count }}</td>
                   <td class="text-end fw-semibold">${{ Number(pm.total).toLocaleString() }}</td>
                 </tr>
@@ -345,10 +339,9 @@ onMounted(loadReport)
               <td class="text-end fw-bold text-primary">
                 ${{ Number(o.total_amount).toLocaleString() }}
               </td>
-              <td class="small">{{ o.payment_type }}</td>
+              <td class="small">{{ payLabel(o.payment_type) }}</td>
               <td>
-                <span v-if="o.status === 'completed'" class="badge bg-success">已完成</span>
-                <span v-else class="badge bg-secondary">{{ o.status }}</span>
+                <span class="badge" :class="SALE_STATUS_COLOR[o.status] || 'bg-secondary'">{{ SALE_STATUS_LABEL[o.status] || o.status }}</span>
               </td>
             </tr>
           </tbody>

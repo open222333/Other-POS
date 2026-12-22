@@ -69,7 +69,7 @@
                 <!-- 付款方式 + 狀態 -->
                 <div class="hist-tags">
                   <span v-if="o.order_type" class="hist-pay-badge">{{ ORDER_TYPE_LABEL[o.order_type] || o.order_type }}</span>
-                  <span class="hist-pay-badge">{{ PAY_LABEL[o.payment_type] || o.payment_type }}</span>
+                  <span class="hist-pay-badge">{{ payLabel(o.payment_type) }}</span>
                   <span class="badge" :class="o.status === 'refunded' ? 'bg-danger' : (SALE_STATUS_COLOR[o.status] || 'bg-secondary')">
                     {{ SALE_STATUS_LABEL[o.status] || o.status }}
                   </span>
@@ -163,7 +163,8 @@ import { useAuthStore } from '@/stores/auth'
 import http from '@/api'
 import SalesBreakdown from './SalesBreakdown.vue'
 import { ORDER_TYPE_LABEL } from './types'
-import { SALE_STATUS_LABEL, SALE_STATUS_COLOR, SALE_REFUNDABLE } from '@/utils/format'
+import { SALE_STATUS_LABEL, SALE_STATUS_COLOR, SALE_REFUNDABLE, localDateStr } from '@/utils/format'
+import { usePayLabels } from '@/composables/usePayLabels'
 
 const props = defineProps<{
   show: boolean
@@ -193,7 +194,7 @@ async function showStats() {
   view.value = 'stats'
   statsLoading.value = true
   try {
-    const res = await http.get('/pos/summary', { params: { period: 'day', date: new Date().toLocaleDateString('sv') } })
+    const res = await http.get('/pos/summary', { params: { period: 'day', date: localDateStr() } })
     stats.value = res.data?.data || null
   } catch {
     toast.show('載入統計失敗', 'danger')
@@ -248,14 +249,12 @@ function fmtTime(iso: string): string {
   return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
 }
 
-const PAY_LABEL: Record<string, string> = {
-  cash: '現金', card: '刷卡', mixed: '混合', linepay: 'LINE Pay', zpay: '全支付',
-}
+const { payLabel } = usePayLabels()
 
 async function loadHistory() {
   historyLoading.value = true
   try {
-    const today = new Date().toLocaleDateString('sv')   // YYYY-MM-DD
+    const today = localDateStr()   // YYYY-MM-DD
     const res = await http.get('/pos/sales', {
       params: { date_from: today, date_to: today, limit: 500 },
     })

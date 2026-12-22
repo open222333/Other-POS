@@ -58,6 +58,24 @@ export const ORDER_STATUS_LABEL: Record<string, string> = {
   cancelled:  '已取消',
 }
 
+/** 本機（瀏覽器時區）今天的 YYYY-MM-DD；toISOString() 是 UTC，台灣 00:00–08:00 會變成前一天 */
+export function localDateStr(d: Date = new Date()): string {
+  return d.toLocaleDateString('sv')
+}
+/** 本機的 YYYY-MM */
+export function localMonthStr(d: Date = new Date()): string {
+  return localDateStr(d).slice(0, 7)
+}
+
+/** 內建付款方式名稱；設定頁自訂的名稱由 composables/usePayLabels 優先套用 */
+export const PAY_LABEL: Record<string, string> = {
+  cash: '現金', card: '刷卡', mixed: '混合', linepay: 'LINE Pay', zpay: '全支付', unknown: '未記錄',
+}
+export function payLabel(type: string | null | undefined, custom?: Record<string, string>): string {
+  if (!type) return '—'
+  return custom?.[type] || PAY_LABEL[type] || type
+}
+
 /** POS 銷售單狀態（後端 src/constants.py PosOrderStatus） */
 export const SALE_STATUS_LABEL: Record<string, string> = {
   completed:      '已完成',

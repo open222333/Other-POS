@@ -15,11 +15,13 @@ from flask_jwt_extended import jwt_required
 from src.mongo import get_db
 from src.constants import PosOrderStatus, CustomerOrderStatus, DeliveryOrderStatus
 from src.permissions import get_store_filter
+from src.cache import cached_json
 
 app_analytics = Blueprint('app_analytics', __name__)
 
 TZ = ZoneInfo('Asia/Taipei')
 TOP_ITEMS = 10
+CACHE_TTL = 45   # 儀表板統計快取秒數
 
 
 def _period_start(period: str, now_local: datetime = None) -> datetime:
@@ -76,24 +78,34 @@ def _sales_stats(start: datetime, scope: dict) -> dict:
 
 
 def _top_items(start: datetime, scope: dict) -> list:
-    """期間內熱銷品項（已完成的銷售，依數量排序）"""
+    """期間內熱銷品項（已完成的銷售，依數量排序；與 /pos/summary 共用 PosOrder.top_items_pipeline）"""
+    from src.models.pos import PosOrder
     col = get_db()['pos_orders']
     return [
-        {'name': r['_id'] or '（未命名）', 'qty': r['qty'], 'amount': round(r['amount'], 2)}
+        {'name': r['_id'] or '（未命名）', 'qty': r['quantity'], 'amount': round(r['amount'], 2)}
         for r in col.aggregate([
-            {'$match': {'created_at': {'$gte': start},
-                        'status': PosOrderStatus.COMPLETED, **scope}},
-            {'$unwind': '$items'},
-            {'$group': {
-                # 外送單未對應到菜單時 menu_item_name 為空字串（非缺欄位），原寫法會顯示成「（未命名）」
-                '_id': {'$cond': [{'$in': [{'$ifNull': ['$items.menu_item_name', '']}, ['']]}, '$items.product_name', '$items.menu_item_name']},
-                'qty': {'$sum': {'$ifNull': ['$items.quantity', 0]}},
-                'amount': {'$sum': {'$ifNull': ['$items.subtotal', 0]}},
-            }},
-            {'$sort': {'qty': -1, 'amount': -1}},
-            {'$limit': TOP_ITEMS},
+            {'$match': {'created_at': {'$gte': start}, 'status': PosOrderStatus.COMPLETED, **scope}},
+            *PosOrder.top_items_pipeline(TOP_ITEMS),
         ])
     ]
+
+
+def _scope_key(scope: dict) -> str:
+    """快取 key 用：總部 'hq'，店家帳號為可見店家 ID 排序後串接"""
+    if not scope:
+        return 'hq'
+    ids = (scope.get('store_id') or {}).get('$in') if isinstance(scope.get('store_id'), dict) else [scope.get('store_id')]
+    return ','.join(sorted(str(i) for i in (ids or []))) or 'none'
+
+
+def _period_stats(scope: dict) -> dict:
+    result = {}
+    for period in ('day', 'week', 'month', 'year'):
+        start = _period_start(period)
+        stats = _sales_stats(start, scope)
+        stats['top_items'] = _top_items(start, scope)
+        result[period] = stats
+    return result
 
 
 @app_analytics.route('/summary', methods=['GET'])
@@ -111,12 +123,11 @@ def summary():
         description: "data = {day|week|month|year: {revenue, orders, avg_ticket, refund_orders, refund_amount, by_source, top_items}, pending: {cust_orders, delivery_orders}}"
     """
     scope = get_store_filter()                      # [A2] 店家帳號只統計本店
-    result = {}
-    for period in ('day', 'week', 'month', 'year'):
-        start = _period_start(period)
-        stats = _sales_stats(start, scope)
-        stats['top_items'] = _top_items(start, scope)
-        result[period] = stats
+    # 日／週／月／年要跑 8 次 aggregation（整年的部分每次掃一年份），依店家範圍快取 CACHE_TTL 秒；
+    # 待處理件數要即時，不快取
+    today = datetime.now(TZ).strftime('%Y%m%d')
+    result = dict(cached_json(f'cache:analytics:{today}:{_scope_key(scope)}', CACHE_TTL,
+                              lambda: _period_stats(scope)))
 
     db = get_db()
     result['pending'] = {

@@ -69,3 +69,16 @@ def test_summary_pending_counts(client, admin_headers, db):
 
 def test_summary_requires_login(client):
     assert client.get('/analytics/summary').status_code == 401
+
+
+def test_summary_cached_per_store_scope(client, make_headers, db):
+    """儀表板統計依店家範圍快取：A 店看不到 B 店，同一範圍第二次讀快取"""
+    from tests.unit.helpers import create_store, create_sale
+    sa, sb = create_store(name='A'), create_store(name='B')
+    create_sale(total=100, store_id=sa)
+    create_sale(total=300, store_id=sb)
+    ha = make_headers('cashier', store_ids=[sa])
+    assert client.get('/analytics/summary', headers=ha).get_json()['data']['day']['revenue'] == 100
+    assert client.get('/analytics/summary', headers=make_headers('admin')).get_json()['data']['day']['revenue'] == 400
+    create_sale(total=50, store_id=sa)            # 快取期間內新增：仍回快取值
+    assert client.get('/analytics/summary', headers=ha).get_json()['data']['day']['revenue'] == 100

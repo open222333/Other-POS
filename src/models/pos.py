@@ -170,59 +170,73 @@ class PosOrder:
             ],
         }
 
+    # 品項名稱：外送單未對應到菜單時 menu_item_name 為空字串（非缺欄位），退回平台品名（儀表板共用）
+    ITEM_NAME_EXPR = {'$cond': [{'$in': [{'$ifNull': ['$items.menu_item_name', '']}, ['']]},
+                                '$items.product_name', '$items.menu_item_name']}
+
+    @classmethod
+    def top_items_pipeline(cls, top_n: int) -> list:
+        """品項排行（依數量）：$unwind items → 依品名彙總；金額為品項小計（未扣整單折扣）"""
+        return [
+            {'$unwind': '$items'},
+            {'$group': {'_id': cls.ITEM_NAME_EXPR,
+                        'quantity': {'$sum': {'$ifNull': ['$items.quantity', 0]}},
+                        'amount':   {'$sum': {'$ifNull': ['$items.subtotal', 0]}}}},
+            {'$sort': {'quantity': -1, 'amount': -1}},
+            {'$limit': top_n},
+        ]
+
     @classmethod
     def breakdown(cls, date_from: datetime, date_to: datetime,
                   status: str = PosOrderStatus.COMPLETED, store_filter: dict = None,
                   top_n: int = 20) -> dict:
         """
-        [P10][P11] 期間內：每小時營業額（台灣時間 0–23 時）、品項銷售排行、訂單類型分布。
+        [P10][P11] 期間內：每小時營業額（台灣時間 0–23 時）、品項銷售排行、訂單類型分布、付款方式分布。
+        一次 $facet 掃描（原本分三次 aggregation，年報表要掃三次整年資料）。
         回傳 {'hourly': [{hour, orders, amount}]×24, 'top_items': [{name, quantity, amount}],
-              'by_order_type': [{order_type, label, orders, amount}]}
+              'by_order_type': [{order_type, label, orders, amount}],
+              'by_payment': [{payment_type, orders, amount}]}
         """
         match = dict(store_filter or {})
         match['created_at'] = {'$gte': date_from, '$lte': date_to}
         if status:
             match['status'] = status
-        col = cls._col()
+        res = next(cls._col().aggregate([
+            {'$match': match},
+            {'$facet': {
+                'hourly': [
+                    {'$group': {'_id': {'$hour': {'date': '$created_at', 'timezone': TZ_NAME}},
+                                'orders': {'$sum': 1},
+                                'amount': {'$sum': {'$ifNull': ['$total_amount', 0]}}}},
+                ],
+                'top_items': cls.top_items_pipeline(top_n),
+                'by_type': [
+                    {'$group': {'_id': {'$ifNull': ['$order_type', '']},
+                                'orders': {'$sum': 1},
+                                'amount': {'$sum': {'$ifNull': ['$total_amount', 0]}}}},
+                    {'$sort': {'amount': -1}},
+                ],
+                'by_payment': [
+                    {'$group': {'_id': {'$ifNull': ['$payment_type', '']},
+                                'orders': {'$sum': 1},
+                                'amount': {'$sum': {'$ifNull': ['$total_amount', 0]}}}},
+                    {'$sort': {'amount': -1}},
+                ],
+            }},
+        ]), {})
 
         hours = {h: {'hour': h, 'orders': 0, 'amount': 0.0} for h in range(24)}
-        for g in col.aggregate([
-            {'$match': match},
-            {'$group': {'_id': {'$hour': {'date': '$created_at', 'timezone': TZ_NAME}},
-                        'orders': {'$sum': 1},
-                        'amount': {'$sum': {'$ifNull': ['$total_amount', 0]}}}},
-        ]):
+        for g in res.get('hourly', []):
             if g['_id'] in hours:
                 hours[g['_id']].update(orders=g['orders'], amount=round(g['amount'], 2))
-
-        # 品項：依品名彙總（外送單用對應到的菜單品名，與儀表板一致）；金額為品項小計（未扣整單折扣）
-        top_items = [
-            {'name': g['_id'] or '（未命名）', 'quantity': g['quantity'], 'amount': round(g['amount'], 2)}
-            for g in col.aggregate([
-                {'$match': match},
-                {'$unwind': '$items'},
-                # 外送單未對應到菜單時 menu_item_name 為空字串（非缺欄位），也要退回平台品名
-                {'$group': {'_id': {'$cond': [{'$in': [{'$ifNull': ['$items.menu_item_name', '']}, ['']]}, '$items.product_name', '$items.menu_item_name']},
-                            'quantity': {'$sum': {'$ifNull': ['$items.quantity', 0]}},
-                            'amount':   {'$sum': {'$ifNull': ['$items.subtotal', 0]}}}},
-                {'$sort': {'quantity': -1, 'amount': -1}},
-                {'$limit': top_n},
-            ])
-        ]
-
-        by_type = []
-        for g in col.aggregate([
-            {'$match': match},
-            {'$group': {'_id': {'$ifNull': ['$order_type', '']},
-                        'orders': {'$sum': 1},
-                        'amount': {'$sum': {'$ifNull': ['$total_amount', 0]}}}},
-            {'$sort': {'amount': -1}},
-        ]):
-            by_type.append({'order_type': g['_id'],
-                            'label': OrderType.LABELS.get(g['_id'], '未分類'),
-                            'orders': g['orders'], 'amount': round(g['amount'], 2)})
-
-        return {'hourly': list(hours.values()), 'top_items': top_items, 'by_order_type': by_type}
+        top_items = [{'name': g['_id'] or '（未命名）', 'quantity': g['quantity'],
+                      'amount': round(g['amount'], 2)} for g in res.get('top_items', [])]
+        by_type = [{'order_type': g['_id'], 'label': OrderType.LABELS.get(g['_id'], '未分類'),
+                    'orders': g['orders'], 'amount': round(g['amount'], 2)} for g in res.get('by_type', [])]
+        by_payment = [{'payment_type': g['_id'] or 'unknown', 'orders': g['orders'],
+                       'amount': round(g['amount'], 2)} for g in res.get('by_payment', [])]
+        return {'hourly': list(hours.values()), 'top_items': top_items,
+                'by_order_type': by_type, 'by_payment': by_payment}
 
     @classmethod
     def find_by_id(cls, sid: str, store_filter: dict = None) -> dict:

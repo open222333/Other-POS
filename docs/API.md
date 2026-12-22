@@ -79,7 +79,7 @@
 
 | 方法 | 路徑 | 說明 | Auth |
 |------|------|------|------|
-| GET | `/analytics/summary` | 營業概況：`day`/`week`/`month`/`year` 各含 `revenue`、`orders`、`avg_ticket`、`refund_orders`、`refund_amount`、`by_source`、`top_items`；另有 `pending.cust_orders`／`pending.delivery_orders`。台北時區切日，依店家隔離 | JWT |
+| GET | `/analytics/summary` | 營業概況：`day`/`week`/`month`/`year` 各含 `revenue`、`orders`、`avg_ticket`、`refund_orders`、`refund_amount`、`by_source`、`top_items`；另有 `pending.cust_orders`／`pending.delivery_orders`。台北時區切日，依店家隔離；營收統計依店家範圍快取 45 秒，待處理件數即時 | JWT |
 
 ## `/pos` — POS 收銀
 
@@ -100,7 +100,7 @@
 | PUT | `/pos/linepay-settings` | 更新 LINE Pay 設定 | admin（限總部） |
 | GET | `/pos/zpay-settings` | 取得全支付設定 | JWT |
 | PUT | `/pos/zpay-settings` | 更新全支付設定 | admin（限總部） |
-| GET | `/pos/summary` | 銷售報表（日/週/月/年細分，以台灣時間分日）；另回 `hourly`（0–23 時營業額）、`top_items`（品項排行前 20）、`by_order_type`（訂單類型分布）[P10][P11] | admin/operator/cashier |
+| GET | `/pos/summary` | 銷售報表（日/週/月/年細分，以台灣時間分日）；另回 `hourly`（0–23 時營業額）、`top_items`（品項排行前 20）、`by_order_type`（訂單類型分布）、`by_payment`（付款方式分布，四種期間都有）[P10][P11] | admin/operator/cashier |
 
 ## `/customer-order` — 顧客點單
 

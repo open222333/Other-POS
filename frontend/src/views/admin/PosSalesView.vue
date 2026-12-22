@@ -3,7 +3,8 @@ import { ORDER_TYPE_LABEL } from '@/components/pos/types'
 import { ref, onMounted } from 'vue'
 import http from '@/api'
 import { useToastStore } from '@/stores/toast'
-import { fmtDate, SALE_STATUS_LABEL, SALE_STATUS_COLOR, SALE_REFUNDABLE } from '@/utils/format'
+import { usePayLabels } from '@/composables/usePayLabels'
+import { fmtDate, localDateStr, SALE_STATUS_LABEL, SALE_STATUS_COLOR, SALE_REFUNDABLE } from '@/utils/format'
 import LoadMore from '@/components/LoadMore.vue'
 import { appConfirm } from '@/composables/useConfirm'
 
@@ -32,7 +33,7 @@ async function exportCsv() {
     const blob = await res.blob()
     const cd   = res.headers.get('Content-Disposition') || ''
     const match = cd.match(/filename="?([^"]+)"?/)
-    const name  = match ? match[1] : `pos_sales_${new Date().toISOString().slice(0, 10)}.csv`
+    const name  = match ? match[1] : `pos_sales_${localDateStr()}.csv`
     const url = URL.createObjectURL(blob)
     const a   = document.createElement('a')
     a.href = url; a.download = name; a.click()
@@ -122,8 +123,9 @@ const SOURCE_COLOR: Record<string, string> = {
   foodpanda: 'danger',
 }
 
+const { payLabel } = usePayLabels()
 function todayStr() {
-  return new Date().toISOString().slice(0, 10)
+  return localDateStr()
 }
 
 // [U3] 分頁：原本未帶 limit，只拿到後端預設最新 50 筆且無提示
@@ -290,7 +292,7 @@ onMounted(() => {
               <td class="text-end fw-bold text-primary">
                 ${{ Number(s.total_amount || 0).toLocaleString() }}
               </td>
-              <td class="small">{{ s.payment_type }}</td>
+              <td class="small">{{ payLabel(s.payment_type) }}</td>
               <td>
                 <span class="badge" :class="SALE_STATUS_COLOR[s.status] || 'bg-warning text-dark'">{{ SALE_STATUS_LABEL[s.status] || s.status }}</span>
               </td>
@@ -361,7 +363,7 @@ onMounted(() => {
             </div>
             <hr />
             <div class="small text-muted">
-              <div>付款方式：{{ selectedSale.payment_type }}</div>
+              <div>付款方式：{{ payLabel(selectedSale.payment_type) }}</div>
               <div v-if="(selectedSale.cash_amount ?? 0) > 0">
                 收現：${{ Number(selectedSale.cash_amount).toLocaleString() }}
                 · 找零：${{ Number(selectedSale.change_amount || 0).toLocaleString() }}
