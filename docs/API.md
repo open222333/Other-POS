@@ -87,6 +87,7 @@
 |------|------|------|------|
 | GET | `/pos/manifest.json` | PWA manifest | 無 |
 | GET | `/pos/public/menu` | [P14] 未登入 POS 顯示用：`?store=<店家ID>` 的上架菜單（本店＋共用菜單，只含顯示欄位；每 IP 60 次／分） | 無 |
+| GET | `/pos/bootstrap` | POS 開機資料：`?store_id=` 作業店家的上架菜單、付款方式、折扣預設、預設菜單、該店發票旗標（店家設定優先、回退全域；不含金鑰）；他店 404 | admin/operator/cashier |
 | POST | `/pos/sale` | 結帳（不扣庫存）：`items[]` 需 `product_name`、`quantity`(>0)、`unit_price`(≥0)，可帶 `menu_item_id`、`customizations_selected`、`order_type`（[P11] `dine_in`/`takeout`/`phone`/`delivery`/`online`，選填）；資料不完整、折扣大於小計、現金不足回 400。LINE Pay / ZPay 整合 | admin/operator/cashier |
 | GET | `/pos/sales` | 查詢銷售紀錄（可篩：date/cashier/status/source） | admin/operator/cashier |
 | GET | `/pos/sales/export` | 匯出銷售 CSV（streaming） | admin/operator/cashier |
@@ -150,7 +151,7 @@
 | 方法 | 路徑 | 說明 | Auth |
 |------|------|------|------|
 | GET | `/invoice/settings` | 取得 ECPay 設定（key 遮罩） | admin/operator |
-| GET | `/invoice/pos-flags` | POS 結帳用：只回 `enabled`、`auto_issue`（不含商店代號與金鑰） | admin/operator/cashier |
+| GET | `/invoice/pos-flags` | POS 結帳用：只回 `enabled`、`auto_issue`（不含商店代號與金鑰）；可帶 `?store_id=`，依店家設定優先、回退全域，他店 404 | admin/operator/cashier |
 | PUT | `/invoice/settings` | 更新全域 ECPay 設定 | admin（限總部） |
 | GET | `/invoice/store/` | 列出各店家發票設定摘要 | admin |
 | GET | `/invoice/store/<store_id>/settings` | 取得店家發票設定 | admin |

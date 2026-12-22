@@ -126,6 +126,49 @@ def public_menu():
     return resp
 
 
+@app_pos.route('/bootstrap', methods=['GET'])
+@jwt_required()
+@require_role('admin', 'operator', 'cashier')
+def pos_bootstrap():
+    """
+    POS 開機一次取得收銀需要的資料（收銀員可讀，不含任何金鑰）：
+    作業店家可用的上架菜單、付款方式、折扣預設、預設菜單、該店發票旗標。
+    取代原本 POS 分別呼叫 /menu/、/pos/payment-methods、/settings/、/invoice/pos-flags。
+    ---
+    tags:
+      - POS
+    security:
+      - Bearer: []
+    parameters:
+      - {in: query, name: store_id, type: string, description: "作業店家（留空＝帳號可見的全部菜單、全域發票設定）"}
+    responses:
+      200: {description: "{menus, payment_methods, discount_presets, default_menu_id, invoice: {enabled, auto_issue}}"}
+      404: {description: 無權存取該店家}
+    """
+    from src.models.menu import Menu
+    from src.models.settings import SystemSettings
+    from src.permissions import store_allowed
+    from app.invoice.view import pos_invoice_flags
+    sid = request.args.get('store_id', '').strip() or None
+    if sid and not store_allowed(sid):
+        return jsonify({'success': False, 'message': '店家不存在'}), 404
+    menus = Menu.find_all(status=1, store_filter=get_store_filter())
+    if sid:
+        menus = [m for m in menus if not m.get('store_id') or m.get('store_id') == sid]
+    default_menu_id = SystemSettings.get('pos_default_menu_id') or ''
+    if not any(m['_id'] == default_menu_id for m in menus):
+        default_menu_id = ''
+    resp = jsonify({'success': True, 'data': {
+        'menus':            menus,
+        'payment_methods':  SystemSettings.get('pos_payment_methods', _DEFAULT_PAY_METHODS),
+        'discount_presets': SystemSettings.get('pos_discount_presets') or [],
+        'default_menu_id':  default_menu_id,
+        'invoice':          pos_invoice_flags(sid),
+    }})
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
+
 # ─────────────────────────────────────────────────────────────
 #  銷售
 # ─────────────────────────────────────────────────────────────

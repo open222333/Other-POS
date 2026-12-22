@@ -27,3 +27,44 @@ def test_invoice_pos_flags_for_cashier(client, make_headers):
     assert r.status_code == 200
     assert r.get_json()['data'] == {'enabled': True, 'auto_issue': True}   # 不含任何代號或金鑰
     assert client.get('/invoice/settings', headers=h).status_code == 403
+
+
+def test_pos_flags_store_setting_overrides_global(client, make_headers):
+    """店家層級發票設定啟用時，POS 旗標以店家為準（與實際開立相同）"""
+    from src.models.settings import SystemSettings
+    sa = create_store(name='A 店')
+    SystemSettings.set('invoice_settings', {'enabled': False, 'auto_issue': False})
+    SystemSettings.set(f'invoice_settings_{sa}', {'enabled': True, 'auto_issue': True, 'merchant_id': 'S1'})
+    h = make_headers('cashier', store_ids=[sa])
+    assert client.get('/invoice/pos-flags', headers=h).get_json()['data'] == {'enabled': False, 'auto_issue': False}
+    r = client.get(f'/invoice/pos-flags?store_id={sa}', headers=h)
+    assert r.get_json()['data'] == {'enabled': True, 'auto_issue': True}
+
+
+def test_pos_flags_other_store_404(client, make_headers):
+    sa, sb = create_store(name='A 店'), create_store(name='B 店')
+    h = make_headers('cashier', store_ids=[sa])
+    assert client.get(f'/invoice/pos-flags?store_id={sb}', headers=h).status_code == 404
+
+
+def test_pos_bootstrap_cashier(client, make_headers, db):
+    from src.models.menu import Menu
+    from src.models.settings import SystemSettings
+    sa, sb = create_store(name='A 店'), create_store(name='B 店')
+    db['menus'].delete_many({})
+    ma = Menu.create(name='A 菜單', store_id=sa)
+    Menu.create(name='B 菜單', store_id=sb)
+    SystemSettings.set('pos_discount_presets', [10, 20])
+    SystemSettings.set('invoice_settings', {'enabled': True, 'auto_issue': False,
+                                            'merchant_id': 'M', 'hash_key': 'K', 'hash_iv': 'V'})
+    h = make_headers('cashier', store_ids=[sa])
+    r = client.get(f'/pos/bootstrap?store_id={sa}', headers=h)
+    assert r.status_code == 200
+    d = r.get_json()['data']
+    assert [m['name'] for m in d['menus']] == ['A 菜單']
+    assert d['discount_presets'] == [10, 20]
+    assert d['invoice'] == {'enabled': True, 'auto_issue': False}
+    assert d['payment_methods']
+    body = r.get_data(as_text=True)
+    assert 'hash_key' not in body and '"K"' not in body
+    assert client.get(f'/pos/bootstrap?store_id={sb}', headers=h).status_code == 404

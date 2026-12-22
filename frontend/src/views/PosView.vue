@@ -141,9 +141,11 @@ const showLogin   = ref(false)
 const loginHint   = ref('')
 let   pendingItem: any = null   // 未登入時點的品項：登入後自動加入購物車
 
-watch(() => auth.activeStoreId, id => {
+watch(() => auth.activeStoreId, (id, prev) => {
   if (id && loggedIn.value) {
     try { localStorage.setItem(LAST_STORE_KEY, id) } catch { /* 無痕模式等 */ }
+    // 切換店家：發票旗標與可用菜單依店家不同，重新載入
+    if (prev && id !== prev) bootLoggedIn()
   }
 })
 
@@ -416,28 +418,17 @@ async function bootPublic() {
 async function bootLoggedIn() {
   try {
     if (!auth.ready) await auth.fetchMe()
-    const [mr, pmr, sr] = await Promise.all([
-      http.get('/menu/?status=1'),
-      http.get('/pos/payment-methods'),
-      http.get('/settings/'),
-    ])
-    const enabled = (pmr.data.data || []).filter((m: any) => m.enabled !== false)
+    // 一次取得菜單、付款方式、折扣預設、預設菜單與本店發票旗標（收銀員可讀，不含金鑰）
+    const r = await http.get('/pos/bootstrap', { params: { store_id: auth.activeStoreId || undefined } })
+    const d = r.data?.data || {}
+    const enabled = (d.payment_methods || []).filter((m: any) => m.enabled !== false)
     if (enabled.length) payMethods.value = enabled
     // [REFACTOR] 預設付款方式改由 PosPaymentModal（usePosPayment）watch payMethods 設定
-
-    // ── 電子發票啟用狀態 ────────────────────────
-    try {
-      const ir = await http.get('/invoice/pos-flags')   // 收銀員也可讀（/invoice/settings 限店長以上）
-      const is = ir.data?.data || {}
-      invoiceEnabled.value = !!is.enabled
-      invAutoIssue.value   = !!is.auto_issue
-    } catch { /* 忽略，發票功能可選 */ }
-
-    // ── 套用系統設定預設值 ──────────────────────
-    const s = sr.data?.data || {}
-    discountPresets.value = s.pos_discount_presets || []
-    defaultMenuId.value   = s.pos_default_menu_id || ''
-    menus.value           = mr.data.data || []
+    invoiceEnabled.value  = !!d.invoice?.enabled
+    invAutoIssue.value    = !!d.invoice?.auto_issue
+    discountPresets.value = d.discount_presets || []
+    defaultMenuId.value   = d.default_menu_id || ''
+    menus.value           = d.menus || []
     publicStore.value     = null
     if (auth.activeStoreId) {
       try { localStorage.setItem(LAST_STORE_KEY, auth.activeStoreId) } catch { /* ignore */ }

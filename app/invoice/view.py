@@ -129,27 +129,40 @@ def _store_404():
 #  設定
 # ─────────────────────────────────────────────────────────────
 
+def pos_invoice_flags(store_id: str = None) -> dict:
+    """
+    POS 用的發票旗標（不含金鑰）。與開立時 _resolve_ecpay_config 同一個優先順序：
+    店家設定已啟用且有商店代號 → 用店家的；否則回退全域（總部）設定。
+    """
+    global_s = SystemSettings.get('invoice_settings') or {}
+    store_s = (SystemSettings.get(_invoice_key(store_id)) or {}) if store_id else {}
+    base = store_s if (store_s.get('enabled') and store_s.get('merchant_id')) else global_s
+    return {'enabled': bool(base.get('enabled', False)),
+            'auto_issue': bool(base.get('auto_issue', False))}
+
+
 @app_invoice.route('/pos-flags', methods=['GET'])
 @jwt_required()
 @require_role('admin', 'operator', 'cashier')
 def get_invoice_pos_flags():
     """
     POS 結帳用：只回電子發票是否啟用、是否自動開立（不含任何商店代號或金鑰）。
-    原本 POS 讀 GET /invoice/settings（限店長以上），收銀員登入時讀取失敗，
-    POS 一律當成未啟用發票，結帳後不會自動開立。
+    帶 store_id 時依店家設定優先、回退全域（與實際開立相同）；他店回 404。
     ---
     tags:
       - Invoice
     security:
       - Bearer: []
+    parameters:
+      - {in: query, name: store_id, type: string, description: "作業店家；留空只看全域設定"}
     responses:
       200: {description: "{enabled, auto_issue}"}
+      404: {description: 無權存取該店家}
     """
-    data = SystemSettings.get('invoice_settings') or {}
-    return jsonify({'success': True, 'data': {
-        'enabled':    bool(data.get('enabled', False)),
-        'auto_issue': bool(data.get('auto_issue', False)),
-    }})
+    sid = request.args.get('store_id', '').strip() or None
+    if sid and not store_allowed(sid):
+        return _store_404()
+    return jsonify({'success': True, 'data': pos_invoice_flags(sid)})
 
 
 @app_invoice.route('/settings', methods=['GET'])
