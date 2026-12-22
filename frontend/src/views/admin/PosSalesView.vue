@@ -3,7 +3,7 @@ import { ORDER_TYPE_LABEL } from '@/components/pos/types'
 import { ref, onMounted } from 'vue'
 import http from '@/api'
 import { useToastStore } from '@/stores/toast'
-import { fmtDate } from '@/utils/format'
+import { fmtDate, SALE_STATUS_LABEL, SALE_STATUS_COLOR, SALE_REFUNDABLE } from '@/utils/format'
 import LoadMore from '@/components/LoadMore.vue'
 import { appConfirm } from '@/composables/useConfirm'
 
@@ -90,6 +90,8 @@ interface PosSaleRecord {
   cash_amount?: number
   change_amount?: number
   status: string
+  payment_error?: string
+  provider_txn_id?: string
   remark?: string
   created_at: string
 }
@@ -212,8 +214,7 @@ onMounted(() => {
           />
           <select v-model="statusFilter" class="form-select form-select-sm wpx-100">
             <option value="">全部狀態</option>
-            <option value="completed">已完成</option>
-            <option value="refunded">已退款</option>
+            <option v-for="(label, key) in SALE_STATUS_LABEL" :key="key" :value="key">{{ label }}</option>
           </select>
           <button class="btn btn-sm btn-outline-secondary" :disabled="loading" @click="loadSales()" aria-label="查詢" title="查詢">
             <i class="bi bi-search"></i>
@@ -291,9 +292,7 @@ onMounted(() => {
               </td>
               <td class="small">{{ s.payment_type }}</td>
               <td>
-                <span v-if="s.status === 'completed'" class="badge bg-success">已完成</span>
-                <span v-else-if="s.status === 'refunded'" class="badge bg-secondary">已退款</span>
-                <span v-else class="badge bg-warning text-dark">{{ s.status }}</span>
+                <span class="badge" :class="SALE_STATUS_COLOR[s.status] || 'bg-warning text-dark'">{{ SALE_STATUS_LABEL[s.status] || s.status }}</span>
               </td>
               <td class="small text-muted">{{ fmtDate(s.created_at) }}</td>
               <td>
@@ -370,7 +369,13 @@ onMounted(() => {
               <div>收銀：{{ selectedSale.cashier || '—' }}</div>
               <div v-if="selectedSale.remark">備註：{{ selectedSale.remark }}</div>
             </div>
-            <div v-if="selectedSale.status === 'completed'" class="mt-3">
+            <div v-if="selectedSale.status === 'payment_error' || selectedSale.payment_error" class="alert alert-warning small mt-3 mb-0">
+              <i class="bi bi-exclamation-triangle me-1"></i>{{ selectedSale.payment_error || '付款結果不明，請至第三方支付後台確認是否已扣款' }}
+            </div>
+            <div v-if="selectedSale.status === 'refund_error'" class="alert alert-warning small mt-3 mb-0">
+              第三方已退款，但本系統記帳失敗；按「退款」會補記為已退款（不會再向第三方退一次）。
+            </div>
+            <div v-if="SALE_REFUNDABLE.includes(selectedSale.status)" class="mt-3">
               <label class="form-label small fw-semibold">退款原因（選填）</label>
               <input
                 v-model="refundReason"
@@ -383,7 +388,7 @@ onMounted(() => {
           <div class="modal-footer">
             <button class="btn btn-secondary" @click="closeModal">關閉</button>
             <button
-              v-if="selectedSale.status === 'completed'"
+              v-if="SALE_REFUNDABLE.includes(selectedSale.status)"
               class="btn btn-outline-danger"
               :disabled="refunding"
               @click="doRefund"
@@ -391,7 +396,7 @@ onMounted(() => {
               <span v-if="refunding" class="spinner-border spinner-border-sm me-1"></span>
               退款
             </button>
-            <span v-else class="badge bg-secondary py-2 px-3">已退款</span>
+            <span v-else class="badge py-2 px-3" :class="SALE_STATUS_COLOR[selectedSale.status] || 'bg-secondary'">{{ SALE_STATUS_LABEL[selectedSale.status] || selectedSale.status }}</span>
           </div>
         </div>
       </div>

@@ -118,7 +118,7 @@ import PosHistoryModal from '@/components/pos/PosHistoryModal.vue'
 import PosLoginModal from '@/components/pos/PosLoginModal.vue'
 // [REFACTOR] 共用型別拆出至 components/pos/types.ts
 import type { SelectionItem, CartRow } from '@/components/pos/types'
-import { buildSaleItems } from '@/components/pos/salePayload'
+import { buildSalePayload, newRequestId, postSale } from '@/components/pos/salePayload'
 
 const toast = useToastStore()
 const auth  = useAuthStore()
@@ -318,18 +318,11 @@ async function quickCheckout() {
   const total = cartTotal.value.total
   quickBusy.value = true
   try {
-    await http.post('/pos/sale', {
-      store_id: auth.activeStoreId ?? undefined,
-      items: buildSaleItems(cart.value, rowPrice),
-      payment: {
-        type:        m.id,
-        cash_amount: m.has_cash ? total : 0,
-        card_amount: m.has_cash ? 0 : total,
-      },
-      discount: discount.value,
-      remark:   '',
-      order_type: orderType.value || undefined,
-    })
+    await postSale(buildSalePayload({
+      cart: cart.value, rowPrice, payType: m.id, hasCash: !!m.has_cash,
+      cashAmount: total, total, discount: discount.value,
+      storeId: auth.activeStoreId, orderType: orderType.value,
+    }, newRequestId()))
     // 快結＝付款視窗的預設「不開立」發票；啟用發票時明確提示，需要發票請改用「結帳」
     toast.show(`快結成功：${m.label} NT$ ${total}${invoiceEnabled.value ? '（未開立發票）' : ''}`, 'success')
     clearCart()

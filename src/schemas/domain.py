@@ -48,3 +48,4 @@ class PosCheckout(BaseSchema):
     discount: Optional[float] = None
     items: Optional[List[PosCheckoutItem]] = None
     payment: Optional[PosPayment] = None
+    client_request_id: Optional[str] = None   # 冪等鍵（前端每次結帳產生，重送時沿用）

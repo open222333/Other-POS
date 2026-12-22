@@ -51,12 +51,20 @@ class PosOrderStatus:
 
     refunding 為退款期間的暫時鎖定狀態（防並發雙重退款），
     退款失敗會回復為 completed，故不定義嚴格的單向 transitions 表。
-    """
-    COMPLETED = 'completed'
-    REFUNDING = 'refunding'
-    REFUNDED  = 'refunded'
 
-    ALL = (COMPLETED, REFUNDING, REFUNDED)
+    第三方支付（LINE Pay／全支付）結帳流程：先建 pending 單（單號即第三方 orderId）→ 扣款
+      成功 → completed；平台明確拒絕 → payment_failed；連線中斷等結果不明 → payment_error（需人工確認）
+    退款時第三方已退款、但本系統記帳失敗 → refund_error（不回到 completed，可再按一次退款補記）
+    """
+    PENDING        = 'pending'
+    COMPLETED      = 'completed'
+    REFUNDING      = 'refunding'
+    REFUNDED       = 'refunded'
+    PAYMENT_FAILED = 'payment_failed'
+    PAYMENT_ERROR  = 'payment_error'
+    REFUND_ERROR   = 'refund_error'
+
+    ALL = (PENDING, COMPLETED, REFUNDING, REFUNDED, PAYMENT_FAILED, PAYMENT_ERROR, REFUND_ERROR)
 
     # 可執行退款的狀態（refund 的 $in 查詢條件）
     REFUNDABLE = (COMPLETED, REFUNDING)

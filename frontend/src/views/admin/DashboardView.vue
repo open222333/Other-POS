@@ -3,7 +3,7 @@
 import { ref, computed, onMounted } from 'vue'
 import http from '@/api'
 import { useToastStore } from '@/stores/toast'
-import { fmtDate, fmtMoney } from '@/utils/format'
+import { fmtDate, fmtMoney, SALE_STATUS_LABEL } from '@/utils/format'
 
 const toast = useToastStore()
 
@@ -226,7 +226,7 @@ onMounted(load)
                 <td class="text-end">{{ fmtMoney(s.total_amount, '$') }}</td>
                 <td>
                   <span class="badge" :class="s.status === 'completed' ? 'bg-success' : 'bg-secondary'">
-                    {{ s.status === 'completed' ? '完成' : s.status === 'refunded' ? '已退款' : s.status }}
+                    {{ SALE_STATUS_LABEL[s.status] || s.status }}
                   </span>
                 </td>
                 <td class="text-muted small">{{ fmtDate(s.created_at) }}</td>

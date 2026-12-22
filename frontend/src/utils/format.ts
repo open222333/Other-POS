@@ -58,6 +58,28 @@ export const ORDER_STATUS_LABEL: Record<string, string> = {
   cancelled:  '已取消',
 }
 
+/** POS 銷售單狀態（後端 src/constants.py PosOrderStatus） */
+export const SALE_STATUS_LABEL: Record<string, string> = {
+  completed:      '已完成',
+  refunded:       '已退款',
+  refunding:      '退款中',
+  pending:        '付款處理中',
+  payment_failed: '付款失敗',
+  payment_error:  '付款結果不明',
+  refund_error:   '退款待補記',
+}
+export const SALE_STATUS_COLOR: Record<string, string> = {
+  completed:      'bg-success',
+  refunded:       'bg-secondary',
+  refunding:      'bg-info text-dark',
+  pending:        'bg-info text-dark',
+  payment_failed: 'bg-light text-muted border',
+  payment_error:  'bg-danger',
+  refund_error:   'bg-warning text-dark',
+}
+/** 可以按「退款」的狀態：refund_error 是第三方已退款、本系統記帳失敗，再按一次只補記帳 */
+export const SALE_REFUNDABLE = ['completed', 'refund_error']
+
 /** 簡短日期（只有日期，無時間） */
 export function fmtDay(iso: string | null | undefined): string {
   if (!iso) return '—'

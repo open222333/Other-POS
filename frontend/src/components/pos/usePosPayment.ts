@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import http from '@/api'
 import type { CartRow } from './types'
-import { buildSaleItems, scanPayField } from './salePayload'
+import { buildSalePayload, newRequestId, postSale } from './salePayload'
 
 export interface PosPaymentProps {
   show:              boolean
@@ -30,6 +30,7 @@ export function usePosPayment(props: PosPaymentProps, emit: PosPaymentEmit) {
   const changeAmt         = ref(0)
   const payRemark         = ref('')
   const checkoutLoading   = ref(false)
+  let   requestId         = ''   // 目前這次結帳的冪等鍵
 
   // ── Computed ──────────────────────────────────────
   const enabledPayMethods = computed(() => props.payMethods.filter((m: any) => m.enabled !== false))
@@ -174,25 +175,17 @@ export function usePosPayment(props: PosPaymentProps, emit: PosPaymentEmit) {
 
     checkoutLoading.value = true
     try {
-      const items = buildSaleItems(props.cart, props.rowPrice)
-
-      const payment: Record<string, any> = {
-        type:        selectedPayMethod.value,
-        cash_amount: currentPayHasCash.value ? cashReceived.value : 0,
-        card_amount: currentPayHasCash.value ? 0 : props.cartTotal.total,
-      }
-      // 全支付原本也放在 linepay_key，後端讀的是 zpay_code，全支付結帳一律被擋
-      const scanField = scanPayField(selectedPayMethod.value)
-      if (scanField) payment[scanField] = linePayKey.value.trim()
-
-      const saleResp = await http.post('/pos/sale', {
-        store_id:     auth.activeStoreId ?? undefined,
-        items,
-        payment,
-        discount: props.discount,
-        order_type: props.orderType || undefined,   // [P11]
-        remark:   payRemark.value,
-      })
+      // 同一次付款視窗沿用同一個冪等鍵：逾時重送或連點都只會建一筆；成功或明確失敗後換新鍵
+      if (!requestId) requestId = newRequestId()
+      const saleResp = await postSale(buildSalePayload({
+        cart: props.cart, rowPrice: props.rowPrice,
+        payType: selectedPayMethod.value, hasCash: currentPayHasCash.value,
+        cashAmount: cashReceived.value, total: props.cartTotal.total,
+        discount: props.discount, storeId: auth.activeStoreId,
+        orderType: props.orderType,   // [P11]
+        remark: payRemark.value, scanCode: linePayKey.value,
+      }, requestId))
+      requestId = ''
       toast.show('結帳成功！', 'success')
       emit('success')              // 原 clearCart()，由 PosView 處理
       emit('update:show', false)   // 原 showPayment.value = false
@@ -224,7 +217,8 @@ export function usePosPayment(props: PosPaymentProps, emit: PosPaymentEmit) {
         setInvMode('none')
       }
     } catch (e: any) {
-      toast.show(e?.response?.data?.message ?? '結帳失敗', 'danger')
+      if (e?.response) requestId = ''   // 伺服器明確拒絕（付款失敗等）：下次是新的一次結帳
+      toast.show(e?.response?.data?.message ?? '結帳失敗：連線中斷，請到「今日銷售」確認是否已成交', 'danger')
     } finally {
       checkoutLoading.value = false
     }

@@ -88,12 +88,12 @@
 | GET | `/pos/manifest.json` | PWA manifest | 無 |
 | GET | `/pos/public/menu` | [P14] 未登入 POS 顯示用：`?store=<店家ID>` 的上架菜單（本店＋共用菜單，只含顯示欄位；每 IP 60 次／分） | 無 |
 | GET | `/pos/bootstrap` | POS 開機資料：`?store_id=` 作業店家的上架菜單、付款方式、折扣預設、預設菜單、該店發票旗標（店家設定優先、回退全域；不含金鑰）；他店 404 | admin/operator/cashier |
-| POST | `/pos/sale` | 結帳（不扣庫存）：`items[]` 需 `product_name`、`quantity`(>0)、`unit_price`(≥0)，可帶 `menu_item_id`、`customizations_selected`、`order_type`（[P11] `dine_in`/`takeout`/`phone`/`delivery`/`online`，選填）；資料不完整、折扣大於小計、現金不足回 400。LINE Pay / ZPay 整合 | admin/operator/cashier |
+| POST | `/pos/sale` | 結帳（不扣庫存）：`items[]` 需 `product_name`、`quantity`(>0)、`unit_price`(≥0)，可帶 `menu_item_id`、`customizations_selected`、`order_type`（[P11] `dine_in`/`takeout`/`phone`/`delivery`/`online`，選填）；資料不完整、折扣大於小計、現金不足回 400。`client_request_id`（選填冪等鍵）：同一個鍵重送回 200 `{duplicate: true, order}`，處理中回 409。LINE Pay／全支付：先建 `pending` 單、以單號作為第三方 orderId 扣款，成功轉 `completed`；平台拒絕回 400（單標 `payment_failed`）；連線中斷等結果不明回 502（單標 `payment_error`，需人工確認）；扣款成功但記帳失敗會自動退款 | admin/operator/cashier |
 | GET | `/pos/sales` | 查詢銷售紀錄（可篩：date/cashier/status/source） | admin/operator/cashier |
 | GET | `/pos/sales/export` | 匯出銷售 CSV（streaming） | admin/operator/cashier |
 | POST | `/pos/sales/import` | 批次匯入歷史銷售 | admin |
 | GET | `/pos/sales/<sid>` | 取得單一銷售 | admin/operator/cashier |
-| POST | `/pos/sales/<sid>/refund` | 退款：改狀態 + LINE Pay / ZPay 退款 API；只能退本店的單（他店 404） | admin/operator |
+| POST | `/pos/sales/<sid>/refund` | 退款：改狀態 + LINE Pay / ZPay 退款 API；只能退本店的單（他店 404）。第三方已退款但記帳失敗時單標 `refund_error`（不回 `completed`），再呼叫一次只補記帳、不再向第三方退款 | admin/operator |
 | GET | `/pos/payment-methods` | 取得 POS 付款方式清單 | JWT |
 | PUT | `/pos/payment-methods` | 更新付款方式清單 | admin（限總部） |
 | GET | `/pos/linepay-settings` | 取得 LINE Pay 設定（secret 遮罩） | admin/operator |

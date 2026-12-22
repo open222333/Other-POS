@@ -132,6 +132,10 @@ def _ensure_indexes():
         ('pos_orders',      [('cust_order_id', ASCENDING)],
          {'name': 'pos_cust_order', 'unique': True,
           'partialFilterExpression': {'cust_order_id': {'$type': 'string'}}}),
+        # POS 結帳冪等鍵：同一個 client_request_id 只能有一筆銷售（重送、雙分頁同時送出）
+        ('pos_orders',      [('client_request_id', ASCENDING)],
+         {'name': 'pos_client_request', 'unique': True,
+          'partialFilterExpression': {'client_request_id': {'$type': 'string'}}}),
         ('customer_orders', [('order_date', ASCENDING), ('created_at', DESCENDING)],
          {'name': 'cust_order_date_time'}),
         # 顧客點餐頁每 5 秒輪詢 /my-orders（find_by_table：table_no + order_date，依 created_at 排序）

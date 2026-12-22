@@ -46,6 +46,10 @@ def _fmt(doc) -> dict:
             d[key] = d[key].isoformat() + 'Z'
     # 確保 source 欄位存在（舊資料向下相容）
     d.setdefault('source', 'pos')
+    # 第三方交易號：舊資料存在 linepay_transaction_id（全支付也用這個欄位，名稱誤導）
+    legacy_txn = d.pop('linepay_transaction_id', '')
+    if not d.get('provider_txn_id'):
+        d['provider_txn_id'] = legacy_txn or ''
     # 序列化 items 內的 ObjectId（product_id 只出現在自 WMS 遷移的舊銷售單）
     for item in d.get('items', []):
         if item.get('product_id') is not None:
@@ -232,13 +236,17 @@ class PosOrder:
 
     @classmethod
     def create_sale(cls, items: list, payment: dict, discount: float, cashier: str,
-                    remark: str = '', store_id: str = None, order_type: str = None) -> dict:
+                    remark: str = '', store_id: str = None, order_type: str = None,
+                    status: str = PosOrderStatus.COMPLETED, client_request_id: str = None) -> dict:
         """
         建立 POS 現場銷售單（POS 版：不扣庫存，也不會因庫存擋下結帳）。
         items: [{menu_item_id?, product_name, unit?, quantity, unit_price, customizations_selected?}]
                product_name 為品項名稱（欄位名沿用 WMS 版，發票、報表、前端皆讀此欄）
         payment: {type: cash|card|mixed|linepay|zpay|..., cash_amount, card_amount}
+        status: 第三方支付先以 pending 建單，扣款成功再 mark_paid
+        client_request_id: 前端每次結帳產生的冪等鍵（partial 唯一索引；重送時由 service 回傳既有單）
         回傳 {'success': bool, 'order': dict|None, 'error': str}
+        重複的 client_request_id 會丟 pymongo DuplicateKeyError（由呼叫端處理）
         """
         now = datetime.utcnow()
 
@@ -268,12 +276,14 @@ class PosOrder:
             'cash_amount':            cash_amt,
             'card_amount':            card_amt,
             'change_amount':          max(change, 0),
-            'linepay_transaction_id': str(payment.get('linepay_transaction_id', '')),
+            'provider_txn_id':        str(payment.get('provider_txn_id', '')),
             'cashier':                cashier,
             'remark':                 remark,
-            'status':                 PosOrderStatus.COMPLETED,
+            'status':                 status,
             'created_at':             now,
         }
+        if client_request_id:
+            order_doc['client_request_id'] = client_request_id
         if order_type:
             order_doc['order_type'] = order_type   # [P11]
         if store_id:
@@ -288,6 +298,30 @@ class PosOrder:
         if 'store_id' in order_doc:
             order_doc['store_id'] = str(order_doc['store_id'])
         return {'success': True, 'order': order_doc}
+
+    @classmethod
+    def find_by_request_id(cls, client_request_id: str) -> dict:
+        return _fmt(cls._col().find_one({'client_request_id': client_request_id}))
+
+    @classmethod
+    def mark_paid(cls, sid: str, provider_txn_id: str) -> bool:
+        """pending → completed（第三方扣款成功）"""
+        r = cls._col().update_one(
+            {'_id': ObjectId(sid), 'status': PosOrderStatus.PENDING},
+            {'$set': {'status': PosOrderStatus.COMPLETED, 'provider_txn_id': provider_txn_id,
+                      'paid_at': datetime.utcnow()}})
+        return r.modified_count == 1
+
+    @classmethod
+    def mark_payment_issue(cls, sid: str, status: str, message: str) -> None:
+        """pending → payment_failed／payment_error。
+        移除 client_request_id：付款失敗後收銀員重新結帳會產生新的冪等鍵，舊鍵移到 failed_request_id 留存"""
+        doc = cls._col().find_one({'_id': ObjectId(sid)}, {'client_request_id': 1}) or {}
+        upd = {'$set': {'status': status, 'payment_error': message, 'updated_at': datetime.utcnow()}}
+        if doc.get('client_request_id'):
+            upd['$set']['failed_request_id'] = doc['client_request_id']
+            upd['$unset'] = {'client_request_id': ''}
+        cls._col().update_one({'_id': ObjectId(sid), 'status': PosOrderStatus.PENDING}, upd)
 
     @classmethod
     def create_from_delivery(cls, delivery_order: dict, operator: str,
@@ -455,7 +489,7 @@ class PosOrder:
             'cash_amount':            total,
             'card_amount':            0.0,
             'change_amount':          0.0,
-            'linepay_transaction_id': '',
+            'provider_txn_id':        '',
             'cashier':                operator,
             'remark':                 f"顧客點單 桌號：{cust_order.get('table_no', '')}",
             'status':                 PosOrderStatus.COMPLETED,

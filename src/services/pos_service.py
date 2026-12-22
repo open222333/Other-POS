@@ -25,6 +25,8 @@ from src.models.pos import PosOrder
 from src.models.log import Log
 from src.permissions import get_current_store_id
 from src.constants import PosOrderStatus, OrderType
+from src.payment_providers.gateway import PROVIDER_CLASSES, get_provider
+from pymongo.errors import DuplicateKeyError
 
 logger = logging.getLogger(__name__)
 
@@ -112,61 +114,21 @@ class PosService:
             if cash_amount < round(subtotal - discount, 2):
                 return {'success': False, 'message': '收現金額不足'}, 400
 
-        # ── LINE Pay 全支付：先向 API 扣款，成功才記帳 ────────────────
-        if payment.get('type') == 'linepay':
-            linepay_key = str(payment.get('linepay_key', '')).strip()
-            if not linepay_key:
-                return {'success': False, 'message': '請掃描顧客 LINE Pay 付款條碼'}, 400
-            subtotal_for_lp = sum(
-                float(i.get('unit_price', 0)) * int(i.get('quantity', 1)) for i in items
-            )
-            charge_amount = max(0, int(round(subtotal_for_lp - discount, 0)))
-            # 用 cashier + timestamp 組成唯一 orderId 傳給 LINE Pay
-            lp_order_id = f"POS{datetime.utcnow().strftime('%Y%m%d%H%M%S')}{operator[:4].upper()}"
-            try:
-                lp = get_linepay()
-                lp_resp = lp.charge(
-                    one_time_key=linepay_key,
-                    order_id=lp_order_id,
-                    amount=charge_amount,
-                )
-            except ValueError as ve:
-                return {'success': False, 'message': str(ve)}, 400
-            except Exception as e:
-                logger.exception('LINE Pay charge failed')
-                return {'success': False, 'message': f'LINE Pay 連線失敗：{e}'}, 500
-            if lp_resp.get('returnCode') != '0000':
-                msg = lp_resp.get('returnMessage', 'LINE Pay 付款失敗')
-                return {'success': False, 'message': f'LINE Pay：{msg}',
-                        'lp_code': lp_resp.get('returnCode')}, 400
-            # 將交易 ID 存入 payment dict，model 層會寫入訂單
-            payment['linepay_transaction_id'] = str(lp_resp.get('info', {}).get('transactionId', ''))
+        pay_type = payment.get('type')
+        provider_cls = PROVIDER_CLASSES.get(pay_type)
+        pay_code = provider_cls.code_field(payment) if provider_cls else ''
+        if provider_cls and not pay_code:
+            return {'success': False, 'message': provider_cls.missing_code_msg}, 400
 
-        # ── 全支付：先向 API 扣款，成功才記帳 ──────────────────────────
-        if payment.get('type') == 'zpay':
-            # 前端原本把全支付條碼放在 linepay_key（欄位名錯誤，全支付結帳一律被擋）；
-            # 已改送 zpay_code，舊版頁面仍送 linepay_key，兩者都接受
-            zpay_code = str(payment.get('zpay_code') or payment.get('linepay_key') or '').strip()
-            if not zpay_code:
-                return {'success': False, 'message': '請掃描顧客全支付付款條碼'}, 400
-            subtotal_zp   = sum(float(i.get('unit_price', 0)) * int(i.get('quantity', 1)) for i in items)
-            charge_amount = max(0, int(round(subtotal_zp - discount, 0)))
-            zp_order_id   = f"POS{datetime.utcnow().strftime('%Y%m%d%H%M%S')}{operator[:4].upper()}"
-            try:
-                zp = get_zpay()
-                zp_resp = zp.charge(qr_code=zpay_code, order_id=zp_order_id, amount=charge_amount)
-            except ValueError as ve:
-                return {'success': False, 'message': str(ve)}, 400
-            except Exception as e:
-                logger.exception('ZPay charge failed')
-                return {'success': False, 'message': f'全支付連線失敗：{e}'}, 500
-            if zp_resp.get('returnCode') != '0000':
-                msg = zp_resp.get('returnMessage', '全支付付款失敗')
-                return {'success': False, 'message': f'全支付：{msg}'}, 400
-            payment['linepay_transaction_id'] = str(zp_resp.get('transactionId', ''))
+        # ── 冪等：同一個 client_request_id 只會建一筆（網路逾時重送、兩個分頁同時送出）──
+        client_request_id = str(data.get('client_request_id') or '').strip()[:64] or None
+        if client_request_id:
+            dup = PosService._existing_for_request(client_request_id)
+            if dup is not None:
+                return dup
 
         # 優先使用前端明確指定的 store_id（多店家帳號依 POS 設定切換）
-        request_store_id = data.get('store_id', '').strip()
+        request_store_id = (data.get('store_id') or '').strip()
         if request_store_id:
             jwt_claims    = get_jwt()
             jwt_store_ids = jwt_claims.get('store_ids', [])
@@ -180,18 +142,94 @@ class PosService:
                 from src.models.settings import SystemSettings
                 store_id = SystemSettings.get('pos_default_store_id') or None
 
-        result = PosOrder.create_sale(
-            items=items, payment=payment,
-            discount=discount, cashier=operator, remark=remark,
-            store_id=store_id, order_type=order_type,
-        )
+        # 第三方付款不在銷售單內保存顧客付款碼
+        clean_payment = {k: v for k, v in payment.items() if k not in ('linepay_key', 'zpay_code')}
+        try:
+            result = PosOrder.create_sale(
+                items=items, payment=clean_payment,
+                discount=discount, cashier=operator, remark=remark,
+                store_id=store_id, order_type=order_type,
+                status=PosOrderStatus.PENDING if provider_cls else PosOrderStatus.COMPLETED,
+                client_request_id=client_request_id,
+            )
+        except DuplicateKeyError:
+            # 兩個請求同時通過上方檢查：以先寫入的那筆為準
+            return PosService._existing_for_request(client_request_id) or (
+                {'success': False, 'message': '結帳處理中，請稍候再查看銷售紀錄'}, 409)
         if not result['success']:
             return {'success': False, 'message': result['error']}, 400
-
         order = result['order']
+
+        # ── LINE Pay／全支付：先建 pending 單，以單號作為第三方 orderId 扣款 ──
+        # 原本先扣款再建單：建單失敗或程序中斷時顧客已被扣款卻沒有銷售單；
+        # orderId 用「秒＋帳號前 4 碼」，同一秒重送會撞號
+        if provider_cls:
+            resp = PosService._charge_pending(order, pay_type, pay_code)
+            if resp is not None:
+                return resp
+
         Log.create(operator, 'POS 結帳',
                    f"order_no={order['order_no']} total={order['total_amount']}")
         return {'success': True, 'order': order}, 201
+
+    @staticmethod
+    def _existing_for_request(client_request_id: str):
+        """已有同一冪等鍵的銷售單時回傳對應回應；沒有回 None"""
+        existing = PosOrder.find_by_request_id(client_request_id)
+        if not existing:
+            return None
+        if existing['status'] == PosOrderStatus.PENDING:
+            return {'success': False, 'message': '這筆結帳仍在處理中，請稍候再查看銷售紀錄'}, 409
+        return {'success': True, 'order': existing, 'duplicate': True}, 200
+
+    @staticmethod
+    def _charge_pending(order: dict, pay_type: str, pay_code: str):
+        """對 pending 單扣款。成功回 None（呼叫端照常回 201），失敗回 (payload, status)"""
+        sid = order['_id']
+        amount = max(0, int(round(order['total_amount'], 0)))
+        try:
+            provider = get_provider(pay_type)
+        except ValueError as ve:                       # 金鑰未設定：沒有扣款
+            PosOrder.mark_payment_issue(sid, PosOrderStatus.PAYMENT_FAILED, str(ve))
+            return {'success': False, 'message': str(ve)}, 400
+        try:
+            res = provider.charge(pay_code, order['order_no'], amount)
+        except Exception as e:
+            # 連線中斷、逾時：不知道平台端是否已扣款 → 標記需人工確認，不能當作失敗讓收銀員重刷
+            logger.exception('%s charge failed order_no=%s', pay_type, order['order_no'])
+            PosOrder.mark_payment_issue(sid, PosOrderStatus.PAYMENT_ERROR, f'{provider.name} 連線失敗：{e}')
+            Log.create(order.get('cashier', ''), 'POS 付款結果不明',
+                       f"order_no={order['order_no']} type={pay_type} error={e}")
+            return {'success': False, 'order_no': order['order_no'],
+                    'message': f'{provider.name} 連線失敗，付款結果不明（單號 {order["order_no"]}）。'
+                               f'請先確認顧客是否已被扣款，再至銷售紀錄處理'}, 502
+        if not res.ok:
+            PosOrder.mark_payment_issue(sid, PosOrderStatus.PAYMENT_FAILED, res.message)
+            payload = {'success': False, 'message': f'{provider.name}：{res.message}'}
+            if res.code and pay_type == 'linepay':
+                payload['lp_code'] = res.code
+            return payload, 400
+        try:
+            paid = PosOrder.mark_paid(sid, res.txn_id)
+        except Exception:
+            logger.exception('mark_paid failed order_no=%s', order['order_no'])
+            paid = False
+        if not paid:
+            # 已扣款但記帳失敗：自動退款，退不掉就標記人工處理
+            try:
+                ok, msg = provider.refund(res.txn_id, amount)
+            except Exception as e:
+                ok, msg = False, str(e)
+            note = '已自動退款' if ok else f'自動退款失敗（{msg}），請人工處理'
+            try:
+                PosOrder.mark_payment_issue(sid, PosOrderStatus.PAYMENT_ERROR,
+                                            f'扣款成功但記帳失敗，{note}（交易 {res.txn_id}）')
+            except Exception:
+                logger.exception('mark_payment_issue failed order_no=%s', order['order_no'])
+            return {'success': False, 'message': f'記帳失敗，{note}（單號 {order["order_no"]}）'}, 500
+        order['status'] = PosOrderStatus.COMPLETED
+        order['provider_txn_id'] = res.txn_id
+        return None
 
     # ─────────────────────────────────────────────────────────
     #  退款
@@ -217,47 +255,50 @@ class PosService:
         if scope and not _orders_col.find_one({'_id': sid_oid, **scope}, {'_id': 1}):
             return {'success': False, 'message': '銷售單不存在'}, 404
 
-        # ── 原子搶佔退款名額（completed → refunding），防止並發雙重退款 ──
-        order = _orders_col.find_one_and_update(
-            {'_id': sid_oid, 'status': PosOrderStatus.COMPLETED, **scope},
+        # ── 原子搶佔退款名額（completed／refund_error → refunding），防止並發雙重退款 ──
+        # refund_error：第三方已退款、本系統記帳失敗的單，再按一次只補記帳，不再呼叫第三方
+        before = _orders_col.find_one_and_update(
+            {'_id': sid_oid, 'status': {'$in': [PosOrderStatus.COMPLETED, PosOrderStatus.REFUND_ERROR]}, **scope},
             {'$set': {'status': PosOrderStatus.REFUNDING}},
-            return_document=True,
+            return_document=False,
         )
-        if not order:
+        if not before:
             return {'success': False, 'message': '銷售單不存在或已退款'}, 400
+        order = before
+        provider_done = before.get('status') == PosOrderStatus.REFUND_ERROR
 
-        if order.get('payment_type') in ('linepay', 'zpay'):
-            txn_id  = order.get('linepay_transaction_id', '')
-            pay_type = order.get('payment_type')
-            if txn_id:
-                try:
-                    if pay_type == 'linepay':
-                        provider   = get_linepay()
-                        name       = 'LINE Pay'
-                    else:
-                        provider   = get_zpay()
-                        name       = '全支付'
-                    ref_resp = provider.refund(txn_id, round(order['total_amount']))
-                    if ref_resp.get('returnCode') != '0000':
-                        msg = ref_resp.get('returnMessage', '退款失敗')
-                        _orders_col.update_one({'_id': sid_oid}, {'$set': {'status': PosOrderStatus.COMPLETED}})
-                        return {'success': False, 'message': f'{name} 退款失敗：{msg}'}, 400
-                except ValueError as ve:
-                    _orders_col.update_one({'_id': sid_oid}, {'$set': {'status': PosOrderStatus.COMPLETED}})
-                    return {'success': False, 'message': str(ve)}, 400
-                except Exception as e:
-                    logger.exception('%s refund failed', pay_type)
-                    _orders_col.update_one({'_id': sid_oid}, {'$set': {'status': PosOrderStatus.COMPLETED}})
-                    return {'success': False, 'message': f'{name} 退款連線失敗：{e}'}, 500
+        def _restore(status=PosOrderStatus.COMPLETED):
+            _orders_col.update_one({'_id': sid_oid}, {'$set': {'status': status}})
 
+        txn_id = order.get('provider_txn_id') or order.get('linepay_transaction_id') or ''
+        provider_cls = PROVIDER_CLASSES.get(order.get('payment_type'))
+        if provider_cls and txn_id and not provider_done:
+            name = provider_cls.name
+            try:
+                provider = get_provider(order['payment_type'])
+                ok, msg = provider.refund(txn_id, round(order['total_amount']))
+            except ValueError as ve:
+                _restore()
+                return {'success': False, 'message': str(ve)}, 400
+            except Exception as e:
+                logger.exception('%s refund failed', order.get('payment_type'))
+                _restore()
+                return {'success': False, 'message': f'{name} 退款連線失敗：{e}'}, 500
+            if not ok:
+                _restore()
+                return {'success': False, 'message': f'{name} 退款失敗：{msg}'}, 400
+            provider_done = True
+
+        # 第三方已退款之後記帳失敗：標 refund_error（不回 completed，否則帳上顯示未退款、還能再退一次）
+        fail_status = PosOrderStatus.REFUND_ERROR if provider_done else PosOrderStatus.COMPLETED
         try:
             result = PosOrder.refund(sid, reason, operator=operator)
         except Exception as e:
             logger.exception('PosOrder.refund failed for sid=%s', sid)
-            _orders_col.update_one({'_id': sid_oid}, {'$set': {'status': PosOrderStatus.COMPLETED}})
+            _restore(fail_status)
             return {'success': False, 'message': f'退款處理失敗：{e}'}, 500
         if not result['success']:
-            _orders_col.update_one({'_id': sid_oid}, {'$set': {'status': PosOrderStatus.COMPLETED}})
+            _restore(fail_status)
             return {'success': False, 'message': result['error']}, 400
         Log.create(operator, 'POS 退款', f'sale_id={sid} reason={reason}')
         return {'success': True}, 200

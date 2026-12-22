@@ -70,8 +70,8 @@
                 <div class="hist-tags">
                   <span v-if="o.order_type" class="hist-pay-badge">{{ ORDER_TYPE_LABEL[o.order_type] || o.order_type }}</span>
                   <span class="hist-pay-badge">{{ PAY_LABEL[o.payment_type] || o.payment_type }}</span>
-                  <span :class="`badge ${o.status === 'refunded' ? 'bg-danger' : 'bg-success'}`">
-                    {{ o.status === 'refunded' ? '已退款' : '完成' }}
+                  <span class="badge" :class="o.status === 'refunded' ? 'bg-danger' : (SALE_STATUS_COLOR[o.status] || 'bg-secondary')">
+                    {{ SALE_STATUS_LABEL[o.status] || o.status }}
                   </span>
                 </div>
 
@@ -112,7 +112,7 @@
                 </div>
 
                 <!-- [P9] 前台整筆退款（後端權限：店長 operator 以上） -->
-                <div v-if="o.status === 'completed'" class="hist-refund">
+                <div v-if="SALE_REFUNDABLE.includes(o.status)" class="hist-refund">
                   <template v-if="refundingId !== o._id">
                     <button class="btn btn-outline-danger btn-sm" :disabled="!canRefund"
                             @click.stop="startRefund(o._id)">
@@ -163,6 +163,7 @@ import { useAuthStore } from '@/stores/auth'
 import http from '@/api'
 import SalesBreakdown from './SalesBreakdown.vue'
 import { ORDER_TYPE_LABEL } from './types'
+import { SALE_STATUS_LABEL, SALE_STATUS_COLOR, SALE_REFUNDABLE } from '@/utils/format'
 
 const props = defineProps<{
   show: boolean
@@ -237,7 +238,7 @@ const todayStr = computed(() => {
 
 const historyTotal = computed(() =>
   historyOrders.value
-    .filter(o => o.status !== 'refunded')
+    .filter(o => o.status === 'completed')   // 付款失敗、處理中、已退款都不算營收
     .reduce((s, o) => s + (o.total_amount || 0), 0)
 )
 
