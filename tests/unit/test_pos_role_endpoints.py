@@ -78,3 +78,10 @@ def test_pos_bootstrap_idle_lock_minutes(client, make_headers, admin_headers):
     assert client.put('/settings/', headers=admin_headers, json={'pos_idle_lock_minutes': 'x'}).status_code == 400
     client.put('/settings/', headers=admin_headers, json={'pos_idle_lock_minutes': 0})
     assert client.get('/pos/bootstrap', headers=h).get_json()['data']['idle_lock_minutes'] == 0
+
+
+def test_store_mine_super_admin_and_multi_store(client, make_headers):
+    sa, sb, sc = create_store(name='A'), create_store(name='B'), create_store(name='C')
+    r = client.get('/store/mine', headers=make_headers('operator', store_ids=[sa, sc]))
+    assert sorted(s['name'] for s in r.get_json()['data']) == ['A', 'C']
+    assert len(client.get('/store/mine', headers=make_headers('super_admin', store_ids=[sa])).get_json()['data']) == 3

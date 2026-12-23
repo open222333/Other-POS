@@ -40,3 +40,18 @@ def test_unknown_or_bad_store_404(client):
     assert client.get('/pos/public/menu?store=').status_code == 404
     assert client.get('/pos/public/menu?store=bad').status_code == 404
     assert client.get('/pos/public/menu?store=' + '0' * 24).status_code == 404
+
+
+def test_public_menu_cached_and_invalidated_on_menu_write(client, admin_headers):
+    sa, _, ma, _, _ = _setup()
+    first = client.get(f'/pos/public/menu?store={sa}').get_json()['data']
+    from src.models.menu import Menu
+    Menu.add_item(ma, {'name': '直接寫入', 'price': 10})          # 不經 API：快取仍是舊的
+    again = client.get(f'/pos/public/menu?store={sa}').get_json()['data']
+    assert again == first
+    # 經由菜單 API 寫入會清快取
+    assert client.post(f'/menu/{ma}/item', headers=admin_headers,
+                       json={'name': '新品', 'price': 20}).status_code in (200, 201)
+    names = [i['name'] for m in client.get(f'/pos/public/menu?store={sa}').get_json()['data']['menus']
+             if m['_id'] == ma for i in m['items']]
+    assert '新品' in names

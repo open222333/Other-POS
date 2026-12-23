@@ -12,8 +12,8 @@ class Store:
         return get_db()[cls.COLLECTION]
 
     @classmethod
-    def find_all(cls) -> list:
-        return [cls._serialize(s) for s in cls._col().find({})]
+    def find_all(cls, query: dict = None) -> list:
+        return [cls._serialize(s) for s in cls._col().find(dict(query or {}))]
 
     @classmethod
     def find_by_code(cls, code: str) -> dict | None:

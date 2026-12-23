@@ -107,23 +107,33 @@ def public_menu():
     from src.models.store import Store
     from src.models.menu import Menu
     from src.models.settings import SystemSettings
+    from src.cache import cached_json
     sid = request.args.get('store', '').strip()
     try:
-        store = Store.find_by_id(sid) if sid else None
-    except Exception:
-        store = None
-    if not store:
+        sid_oid = ObjectId(sid)
+    except Exception:   # ID 格式錯誤才回 404；資料庫錯誤照常往外拋（不再被吞成「店家不存在」）
         return jsonify({'success': False, 'message': '店家不存在'}), 404
-    menus = [m for m in Menu.find_all(status=1)
-             if not m.get('store_id') or m.get('store_id') == sid]   # 本店菜單＋共用菜單
-    default_menu_id = SystemSettings.get('pos_default_menu_id') or ''
-    if not any(m['_id'] == default_menu_id for m in menus):
-        default_menu_id = ''
-    resp = jsonify({'success': True, 'data': {
-        'store':           {'_id': store['_id'], 'name': store.get('name', '')},
-        'menus':           [_public_menu(m) for m in menus],
-        'default_menu_id': default_menu_id,
-    }})
+
+    def _produce():
+        store = Store.find_by_id(sid)
+        if not store:
+            return None   # 不快取「不存在」
+        # 查詢條件直接帶本店＋共用菜單（原本撈全部店家的菜單再在 Python 過濾）
+        menus = Menu.find_all(status=1, store_filter={'store_id': {'$in': [sid_oid, None]}})
+        default_menu_id = SystemSettings.get('pos_default_menu_id') or ''
+        if not any(m['_id'] == default_menu_id for m in menus):
+            default_menu_id = ''
+        return {
+            'store':           {'_id': store['_id'], 'name': store.get('name', '')},
+            'menus':           [_public_menu(m) for m in menus],
+            'default_menu_id': default_menu_id,
+        }
+
+    # 未登入的 POS 每次開頁都打：依店家快取，菜單異動時與掃碼點餐菜單快取一起清除（app/menu/view.py）
+    data = cached_json(f'cache:pos_public_menu:{sid}', PUBLIC_MENU_CACHE_TTL, _produce)
+    if data is None:
+        return jsonify({'success': False, 'message': '店家不存在'}), 404
+    resp = jsonify({'success': True, 'data': data})
     resp.headers['Cache-Control'] = 'no-store'
     return resp
 
@@ -627,6 +637,7 @@ def refund_sale(sid):
 # ─────────────────────────────────────────────────────────────
 
 DEFAULT_IDLE_LOCK_MINUTES = 10
+PUBLIC_MENU_CACHE_TTL = 45   # 未登入 POS 菜單快取秒數
 
 _DEFAULT_PAY_METHODS = [
     {'id': 'cash', 'label': '現金', 'enabled': True, 'has_cash': True, 'sort_order': 0},

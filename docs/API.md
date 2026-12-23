@@ -86,7 +86,7 @@
 | 方法 | 路徑 | 說明 | Auth |
 |------|------|------|------|
 | GET | `/pos/manifest.json` | PWA manifest | 無 |
-| GET | `/pos/public/menu` | [P14] 未登入 POS 顯示用：`?store=<店家ID>` 的上架菜單（本店＋共用菜單，只含顯示欄位；每 IP 60 次／分） | 無 |
+| GET | `/pos/public/menu` | [P14] 未登入 POS 顯示用：`?store=<店家ID>` 的上架菜單（本店＋共用菜單，只含顯示欄位；每 IP 60 次／分；依店家快取 45 秒，菜單異動時清除） | 無 |
 | GET | `/pos/bootstrap` | POS 開機資料：`?store_id=` 作業店家的上架菜單、付款方式、折扣預設、預設菜單、該店發票旗標（店家設定優先、回退全域；不含金鑰）、`idle_lock_minutes`（閒置自動登出分鐘數，系統設定 `pos_idle_lock_minutes`，預設 10，0＝關閉）；他店 404 | admin/operator/cashier |
 | GET | `/pos/shift/current` | 目前營業中的班（`?store_id=`），含即時 `cash_sales`、`cash_refunds`、`expected_cash`；沒有則 `data: null` | admin/operator/cashier |
 | POST | `/pos/shift/open` | 開班：`{store_id, opening_cash, note}`；一家店同時只能有一個營業中的班（409） | admin/operator/cashier |

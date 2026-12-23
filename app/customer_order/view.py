@@ -107,6 +107,17 @@ def _maybe_auto_refresh_tokens():
     if not table_tokens:
         return
 
+    # 到期時多個請求同時進來：用 Redis SET NX 鎖，只有一個請求重產 token，
+    # 否則先拿到新 token 的客人會被後一個請求的重產立刻作廢
+    try:
+        from src.redis_client import get_redis
+        if not get_redis().set('lock:qr_auto_refresh', '1', nx=True, ex=30):
+            return
+    except Exception:   # noqa: BLE001 — Redis 故障時照舊執行（單機時沒有競態問題）
+        pass
+    if SystemSettings.get('qr_token_last_refresh', '') != last_refresh:
+        return   # 拿到鎖之前別的請求已經刷新過
+
     expires_at = (datetime.utcnow() + timedelta(hours=ttl_hours)).isoformat()
     new_tokens = {
         tn: {**info, 'token': secrets.token_urlsafe(24), 'expires_at': expires_at}
@@ -138,7 +149,13 @@ def _load_default_menu():
     return Menu.find_by_id(menus[0]['_id'])
 
 
+# 顧客端公開端點的 IP 限流（寬鬆：店內 Wi-Fi 多支手機共用同一個對外 IP）
+PUBLIC_READ_LIMIT = "120 per minute"
+MY_ORDERS_LIMIT   = "600 per minute"   # 每支手機每 5 秒輪詢一次 ≈ 12 次／分
+
+
 @app_customer_order.route('/menu', methods=['GET'])
+@limiter.limit(PUBLIC_READ_LIMIT)
 def get_order_menu():
     """
     公開 API：取得顧客點單用菜單（不需登入）
@@ -585,6 +602,7 @@ def update_order_status(oid):
 
 # ── 公開：顧客查詢 session 狀態 ──────────────────
 @app_customer_order.route('/session', methods=['GET'])
+@limiter.limit(PUBLIC_READ_LIMIT)
 def get_session():
     """
     公開 API：驗證桌況 session token 是否有效，回傳桌位資訊。
@@ -606,6 +624,7 @@ def get_session():
 # 約 7 桌同時開著點餐頁就會讓後台與 POS 請求排隊。改為前端每 5 秒呼叫一次的短請求，
 # 執行緒用完即釋放；資料沒變時只回 {unchanged: true}，省流量。
 @app_customer_order.route('/my-orders', methods=['GET'])
+@limiter.limit(MY_ORDERS_LIMIT)
 def customer_my_orders():
     """
     公開 API：顧客查詢本桌今日訂單（?token=SESSION_TOKEN&v=上次的 version）
@@ -621,13 +640,12 @@ def customer_my_orders():
         resp = jsonify({'success': True, 'closed': True})
     else:
         table_no = session['table_no']
-        orders = CustomerOrder.find_by_table(table_no)
-        version = hashlib.md5(
-            json.dumps(orders, sort_keys=True, default=str).encode()
-        ).hexdigest()[:16]
+        # 版本＝本桌今日訂單筆數＋最後更新時間（只讀兩個欄位；原本每次撈整份訂單再 md5）
+        version = CustomerOrder.table_version(table_no)
         if request.args.get('v', '') == version:
             resp = jsonify({'success': True, 'closed': False, 'unchanged': True, 'version': version})
         else:
+            orders = CustomerOrder.find_by_table(table_no)
             resp = jsonify({'success': True, 'closed': False, 'orders': orders,
                             'table_no': table_no, 'version': version})
     resp.headers['Cache-Control'] = 'no-store'
@@ -695,7 +713,11 @@ def refresh_qr_tokens():
     """
     data = request.get_json(silent=True) or {}
     if 'ttl_hours' in data:
-        SystemSettings.set('qr_token_ttl_hours', max(0, int(data['ttl_hours'])))  # 0 = 停用
+        try:
+            ttl = max(0, min(int(data['ttl_hours']), 24 * 365))
+        except (TypeError, ValueError):   # 原本直接 int()，收到非數字回 500
+            return jsonify({'success': False, 'message': 'ttl_hours 需為整數（0＝不自動刷新）'}), 400
+        SystemSettings.set('qr_token_ttl_hours', ttl)  # 0 = 停用
 
     ttl_hours    = _get_ttl_hours()
     table_tokens = SystemSettings.get('table_tokens', {})

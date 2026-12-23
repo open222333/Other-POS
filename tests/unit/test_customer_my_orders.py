@@ -68,3 +68,25 @@ def test_orders_version_changes_and_is_store_scoped(client, make_headers, db):
     assert v1 != v0
     db['customer_orders'].update_one({'_id': oid}, {'$set': {'updated_at': datetime(2026, 1, 2)}})
     assert client.get('/customer-order/version', headers=h).get_json()['version'] != v1
+
+
+def test_qr_refresh_bad_ttl_400(client, admin_headers):
+    r = client.post('/customer-order/tokens/refresh', headers=admin_headers, json={'ttl_hours': 'abc'})
+    assert r.status_code == 400
+
+
+def test_qr_auto_refresh_runs_once_under_lock(db):
+    """到期時兩個請求同時觸發：只有拿到鎖的那個重產 token"""
+    from datetime import datetime, timedelta
+    from src.models.settings import SystemSettings
+    from app.customer_order.view import _maybe_auto_refresh_tokens
+    import src.redis_client as rc
+    SystemSettings.set('qr_token_ttl_hours', 1)
+    SystemSettings.set('qr_token_last_refresh', (datetime.utcnow() - timedelta(hours=2)).isoformat())
+    SystemSettings.set('table_tokens', {'1': {'token': 'old', 'label': '1'}})
+    rc.get_redis().set('lock:qr_auto_refresh', '1')          # 另一個請求正在刷新
+    _maybe_auto_refresh_tokens()
+    assert SystemSettings.get('table_tokens')['1']['token'] == 'old'
+    rc.get_redis().delete('lock:qr_auto_refresh')
+    _maybe_auto_refresh_tokens()
+    assert SystemSettings.get('table_tokens')['1']['token'] != 'old'

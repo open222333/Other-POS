@@ -74,10 +74,8 @@ export const useAuthStore = defineStore('auth', () => {
 
       // 建立可存取店家清單
       if (storesRes.status === 'fulfilled') {
-        const all = (storesRes.value.data.data ?? []) as Store[]
-        storeList.value = storeIds.value.length
-          ? all.filter(s => storeIds.value.includes(s._id))
-          : all   // super_admin 可看全部
+        // 後端 /store/mine 已只回本帳號可作業的店家
+        storeList.value = (storesRes.value.data.data ?? []) as Store[]
       }
 
       // 作業店家：這台裝置上次選的店 → 系統預設店家 → 第一家

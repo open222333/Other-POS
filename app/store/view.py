@@ -5,7 +5,7 @@ from src.models.store import Store
 from src.models.store_role import StoreRole
 from src.models.menu import Menu
 from src.models.user import User
-from src.permissions import require_role, require_hq, store_allowed, can_assign_role, is_hq
+from src.permissions import require_role, require_hq, store_allowed, can_assign_role, is_hq, get_store_filter
 
 app_store = Blueprint('store', __name__)
 
@@ -71,12 +71,8 @@ def my_stores():
     POS 用來顯示店名與記住裝置的店家：GET /store/ 限 admin，收銀員、店長原本拿不到店家，
     導致 POS 頂列沒有店名、未登入時也無法顯示上次的店家菜單。
     """
-    from flask_jwt_extended import get_jwt
-    claims = get_jwt()
-    sids = [str(s) for s in (claims.get('store_ids') or []) if s]
-    stores = Store.find_all()
-    if sids and claims.get('role') != 'super_admin':
-        stores = [s for s in stores if s['_id'] in sids]
+    # 查詢條件直接帶可存取的店家（原本撈全部店家再在 Python 過濾）
+    stores = Store.find_all(get_store_filter('_id'))
     return jsonify({'success': True, 'data': [
         {'_id': s['_id'], 'name': s.get('name', ''), 'code': s.get('code', '')} for s in stores]})
 

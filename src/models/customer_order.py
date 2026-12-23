@@ -135,6 +135,16 @@ class CustomerOrder:
         ).sort('created_at', 1)
         return [_fmt(d) for d in docs]
 
+    @classmethod
+    def table_version(cls, table_no: str) -> str:
+        """本桌今日訂單的變更版本（筆數＋最後更新時間），顧客輪詢比對用"""
+        q = {'table_no': table_no, 'order_date': local_today_str()}
+        last = cls._col().find_one(q, {'updated_at': 1, 'created_at': 1}, sort=[('updated_at', -1)])
+        stamp = ''
+        if last:
+            stamp = str(last.get('updated_at') or last.get('created_at') or '')
+        return f"{cls._col().count_documents(q)}:{stamp}"
+
     # ── 統計 ──────────────────────────────────────
     @classmethod
     def today_stats(cls, store_filter: dict = None) -> dict:

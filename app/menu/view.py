@@ -22,6 +22,7 @@ def _invalidate_cust_menu_cache():
     該 key 可能快取任一菜單內容，無法以 mid 精準對應）。
     """
     invalidate('cache:cust_menu:*')
+    invalidate('cache:pos_public_menu:*')   # 未登入 POS 的菜單快取（app/pos/view.py）
 
 
 # ─────────────────────────────────────────────
