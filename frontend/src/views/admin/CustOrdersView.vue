@@ -1,38 +1,12 @@
 <script setup lang="ts">
+import type { CustomerOrder, CustOrderItem } from '@/types'
 import { ref, onMounted, onUnmounted } from 'vue'
 import http from '@/api'
 import { useToastStore } from '@/stores/toast'
-import { fmtDate, parseServerDate, ORDER_STATUS_COLOR, ORDER_STATUS_LABEL } from '@/utils/format'
+import { fmtDate, fmtShortDateTime, ORDER_STATUS_COLOR, ORDER_STATUS_LABEL, fmtMoney } from '@/utils/format'
 import LoadMore from '@/components/LoadMore.vue'
 
 const toast = useToastStore()
-
-interface CustOrderItem {
-  item_id: string
-  item_name: string
-  qty: number
-  price: number
-  customizations?: string[]
-  note?: string
-}
-
-interface StatusLogEntry {
-  status: string
-  by: string
-  at: string
-}
-
-interface CustOrder {
-  _id: string
-  order_no: string
-  table_no: string
-  items: CustOrderItem[]
-  total: number
-  status: string
-  remark?: string
-  created_at: string
-  status_log?: StatusLogEntry[]
-}
 
 interface Stats {
   pending?: { count: number; total: number }
@@ -41,7 +15,7 @@ interface Stats {
   cancelled?: { count: number; total: number }
 }
 
-const orders = ref<CustOrder[]>([])
+const orders = ref<CustomerOrder[]>([])
 const stats = ref<Stats>({})
 const loading = ref(false)
 const statusFilter = ref('')
@@ -101,12 +75,6 @@ const STATUS_LOG_LABEL: Record<string, string> = {
   cancelled:  '取消',
 }
 
-function fmtLogTime(iso: string) {
-  const d = parseServerDate(iso)   // [U4]
-  if (!d) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
 
 function getStatusColor(status: string): string {
   return ORDER_STATUS_COLOR[status] || 'secondary'
@@ -196,7 +164,7 @@ onUnmounted(() => {
           <span class="fw-bold">{{ stats.completed?.count ?? 0 }}</span>
         </span>
         <span v-if="stats.completed?.total" class="small text-muted">
-          · 完成金額：${{ Number(stats.completed.total).toLocaleString() }}
+          · 完成金額：{{ fmtMoney(stats.completed.total) }}
         </span>
       </div>
 
@@ -227,7 +195,7 @@ onUnmounted(() => {
               <td class="fw-semibold small">{{ o.order_no || o._id.slice(-8) }}</td>
               <td>{{ o.table_no || '—' }}</td>
               <td class="small text-muted">{{ formatItems(o.items) }}</td>
-              <td class="text-end fw-semibold">${{ Number(o.total || 0).toLocaleString() }}</td>
+              <td class="text-end fw-semibold">{{ fmtMoney(o.total || 0) }}</td>
               <td>
                 <span :class="`badge bg-${getStatusColor(o.status)}`">
                   {{ getStatusLabel(o.status) }}
@@ -239,7 +207,7 @@ onUnmounted(() => {
                   <div v-for="(lg, i) in o.status_log" :key="i" class="log-entry">
                     <span class="log-label">{{ STATUS_LOG_LABEL[lg.status] || lg.status }}</span>
                     <span class="log-by">{{ lg.by }}</span>
-                    <span class="log-time text-muted">{{ fmtLogTime(lg.at) }}</span>
+                    <span class="log-time text-muted">{{ fmtShortDateTime(lg.at) }}</span>
                   </div>
                 </div>
                 <span v-else class="text-muted">—</span>

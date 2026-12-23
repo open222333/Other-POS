@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import http from '@/api'
 import type { Role, MeResponse, Store } from '@/types'
+import { roleCan, type Permission } from '@/config/permissions'
 
 // 這台裝置的作業店家（與 POS 未登入時顯示的店家共用同一個 key）
 const DEVICE_STORE_KEY = 'pos_last_store_id'
@@ -32,6 +33,11 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoggedIn   = computed(() => !!token.value)
   const isSuperAdmin = computed(() => role.value === 'super_admin')
   const isAdmin      = computed(() => role.value === 'admin' || role.value === 'super_admin')
+
+  /** 是否可執行某操作（角色等級表見 config/permissions.ts，與後端一致） */
+  function can(action: Permission): boolean {
+    return roleCan(role.value, action)
+  }
 
   /** 某頁面是否可顯示（null = 無限制，全部顯示） */
   function pageVisible(key: string): boolean {
@@ -120,6 +126,6 @@ export const useAuthStore = defineStore('auth', () => {
     token, username, role, storeIds, templateId, pagesEnabled, ready,
     storeList, activeStoreId, activeStore, activeStoreName,
     isLoggedIn, isSuperAdmin, isAdmin,
-    pageVisible, login, fetchMe, logout, setActiveStore,
+    pageVisible, can, login, fetchMe, logout, setActiveStore,
   }
 })

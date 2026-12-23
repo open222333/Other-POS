@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import http from '@/api'
-import { fmtDate as fmtDateTZ } from '@/utils/format'
+import { fmtDate as fmtDateTZ, fmtMoney } from '@/utils/format'
 import LoadMore from '@/components/LoadMore.vue'
 import { useToastStore } from '@/stores/toast'
 
@@ -211,7 +211,7 @@ const fmtDate = (s: string) => fmtDateTZ(s)
               <td>
                 <span class="font-monospace small">{{ inv.order_no }}</span>
               </td>
-              <td>NT$ {{ inv.total_amount?.toLocaleString() }}</td>
+              <td>{{ fmtMoney(inv.total_amount) }}</td>
               <td>
                 <span v-if="inv.buyer_id" class="text-info">統編 {{ inv.buyer_id }}</span>
                 <span v-else-if="inv.love_code" class="text-danger">
@@ -302,7 +302,7 @@ const fmtDate = (s: string) => fmtDateTZ(s)
               </div>
               <div class="col-sm-3">
                 <div class="small text-muted">金額</div>
-                <div class="fw-bold text-primary">NT$ {{ detailItem.total_amount?.toLocaleString() }}</div>
+                <div class="fw-bold text-primary">{{ fmtMoney(detailItem.total_amount) }}</div>
               </div>
               <div class="col-sm-3">
                 <div class="small text-muted">狀態</div>

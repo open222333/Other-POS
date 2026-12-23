@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted } from 'vue'
 import http from '@/api'
-import { parseServerDate } from '@/utils/format'
+import { fmtDate } from '@/utils/format'
 import { useToastStore } from '@/stores/toast'
 import { appConfirm } from '@/composables/useConfirm'
 
@@ -65,10 +65,7 @@ async function cleanupLogs() {
 
 function fmtCleanup(iso: string | null) {
   if (!iso) return '從未清除'
-  return (parseServerDate(iso) ?? new Date(iso)).toLocaleString('zh-TW', {   // [U4]
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit',
-  })
+  return fmtDate(iso)
 }
 
 onMounted(loadLogStats)

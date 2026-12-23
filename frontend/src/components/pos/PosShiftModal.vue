@@ -1,7 +1,7 @@
 <!-- 收銀交班／開關帳：開班輸入零用金；交班點鈔，系統算應有現金與差額 -->
 <template>
   <Teleport to="body">
-    <div class="modal-backdrop-custom" @click.self="emit('close')">
+    <div class="modal-backdrop-custom modal-top" @click.self="emit('close')">
       <div class="modal-box-shift" role="dialog" aria-labelledby="shift-title">
         <div class="modal-header">
           <h5 id="shift-title" class="modal-title">
@@ -144,7 +144,6 @@ onMounted(load)
 </script>
 
 <style scoped>
-.modal-backdrop-custom { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1060; display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 16px; }
 .modal-box-shift { background: var(--bs-body-bg, #fff); border-radius: 14px; width: 420px; max-width: 95vw; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
 .modal-box-shift .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--bs-border-color, #e5e7eb); }
 .modal-box-shift th { font-weight: 500; color: #6b7280; }

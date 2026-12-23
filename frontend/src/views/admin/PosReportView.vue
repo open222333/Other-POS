@@ -186,7 +186,7 @@ onMounted(loadReport)
                   <i class="bi bi-currency-dollar"></i>
                 </div>
                 <div>
-                  <div class="stat-num">${{ Number(report.total_amount).toLocaleString() }}</div>
+                  <div class="stat-num">{{ fmtMoney(report.total_amount) }}</div>
                   <div class="stat-label">總銷售額</div>
                 </div>
               </div>
@@ -208,7 +208,7 @@ onMounted(loadReport)
                   <i class="bi bi-percent"></i>
                 </div>
                 <div>
-                  <div class="stat-num">${{ Number(report.total_discount).toLocaleString() }}</div>
+                  <div class="stat-num">{{ fmtMoney(report.total_discount) }}</div>
                   <div class="stat-label">總折扣</div>
                 </div>
               </div>
@@ -219,7 +219,7 @@ onMounted(loadReport)
                   <i class="bi bi-cash"></i>
                 </div>
                 <div>
-                  <div class="stat-num">${{ Number(report.cash_total).toLocaleString() }}</div>
+                  <div class="stat-num">{{ fmtMoney(report.cash_total) }}</div>
                   <div class="stat-label">現金收入</div>
                 </div>
               </div>
@@ -243,7 +243,7 @@ onMounted(loadReport)
                 <tr v-for="pm in payBreakdown" :key="pm.payment_type">
                   <td>{{ payLabel(pm.payment_type) }}</td>
                   <td class="text-end">{{ pm.count }}</td>
-                  <td class="text-end fw-semibold">${{ Number(pm.total).toLocaleString() }}</td>
+                  <td class="text-end fw-semibold">{{ fmtMoney(pm.total) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -279,8 +279,8 @@ onMounted(loadReport)
             <tr v-for="b in report.breakdown" :key="b.period">
               <td class="fw-semibold">{{ b.period }}</td>
               <td class="text-end">{{ b.orders }}</td>
-              <td class="text-end text-muted">${{ Number(b.discount).toLocaleString() }}</td>
-              <td class="text-end fw-bold text-primary">${{ Number(b.amount).toLocaleString() }}</td>
+              <td class="text-end text-muted">{{ fmtMoney(b.discount) }}</td>
+              <td class="text-end fw-bold text-primary">{{ fmtMoney(b.amount) }}</td>
             </tr>
           </tbody>
         </table>
@@ -306,8 +306,8 @@ onMounted(loadReport)
             <tr v-for="b in report.breakdown" :key="b.period">
               <td class="fw-semibold">{{ b.period }}</td>
               <td class="text-end">{{ b.orders }}</td>
-              <td class="text-end text-muted">${{ Number(b.discount).toLocaleString() }}</td>
-              <td class="text-end fw-bold text-primary">${{ Number(b.amount).toLocaleString() }}</td>
+              <td class="text-end text-muted">{{ fmtMoney(b.discount) }}</td>
+              <td class="text-end fw-bold text-primary">{{ fmtMoney(b.amount) }}</td>
             </tr>
           </tbody>
         </table>
@@ -337,7 +337,7 @@ onMounted(loadReport)
               <td class="small text-muted">{{ fmtDate(o.created_at) }}</td>
               <td class="small">{{ o.cashier || '—' }}</td>
               <td class="text-end fw-bold text-primary">
-                ${{ Number(o.total_amount).toLocaleString() }}
+                {{ fmtMoney(o.total_amount) }}
               </td>
               <td class="small">{{ payLabel(o.payment_type) }}</td>
               <td>

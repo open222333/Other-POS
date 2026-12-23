@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useToastStore }  from '@/stores/toast'
 import { custOrderApi }   from '@/api/custOrder'
 import AppToast from '@/components/AppToast.vue'
+import { parseServerDate, fmtDateTime } from '@/utils/format'
 
 const toast   = useToastStore()
 const orders  = ref([])
@@ -15,16 +16,10 @@ let   clock   = null
 
 function tickClock() {
   nowTs.value = Date.now()
-  const d = new Date(nowTs.value)
-  const pad = (n) => String(n).padStart(2, '0')
-  nowStr.value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  nowStr.value = fmtDateTime(new Date(nowTs.value), { seconds: true })
 }
 
-// 補 Z suffix：後端以 datetime.utcnow().isoformat() 存 UTC，無 suffix 時 JS 視為本地時間
-function toUtcDate(isoStr) {
-  if (!isoStr) return null
-  return new Date(isoStr.endsWith('Z') || isoStr.includes('+') ? isoStr : isoStr + 'Z')
-}
+const toUtcDate = parseServerDate   // 後端存 UTC；沒有時區標記的字串一律視為 UTC
 
 const STATUS_LABEL = {
   pending:    '待處理',
@@ -160,10 +155,7 @@ function elapsedStr(createdAt) {
 
 function fmtTime(createdAt) {
   if (!createdAt) return '--'
-  const d = toUtcDate(createdAt)
-  if (!d) return '--'
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  return fmtDateTime(createdAt, { seconds: true, fallback: '--' })
 }
 
 // ── 生命週期 ─────────────────────────────────────────────────

@@ -22,10 +22,39 @@ export function fmtDate(iso: string | null | undefined): string {
   })
 }
 
+const pad2 = (n: number) => String(n).padStart(2, '0')
+function toDate(v: string | Date | null | undefined): Date | null {
+  if (!v) return null
+  return v instanceof Date ? v : parseServerDate(v)
+}
+
+/** 時:分（HH:MM），例：POS 今日銷售 */
+export function fmtTime(v: string | Date | null | undefined, fallback = ''): string {
+  const d = toDate(v)
+  return d ? `${pad2(d.getHours())}:${pad2(d.getMinutes())}` : fallback
+}
+
+/** 月-日 時:分（MM-DD HH:MM），例：狀態紀錄 */
+export function fmtShortDateTime(v: string | Date | null | undefined, fallback = ''): string {
+  const d = toDate(v)
+  return d ? `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}` : fallback
+}
+
+/** 年-月-日 時:分[:秒]（YYYY-MM-DD HH:MM[:SS]） */
+export function fmtDateTime(v: string | Date | null | undefined, opts: { seconds?: boolean; fallback?: string } = {}): string {
+  const d = toDate(v)
+  if (!d) return opts.fallback ?? '—'
+  const base = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+  return opts.seconds ? `${base}:${pad2(d.getSeconds())}` : base
+}
+
 /** 格式化金額 */
-export function fmtMoney(n: number | null | undefined, symbol = 'NT$'): string {
-  if (n == null) return '—'
-  return `${symbol} ${n.toLocaleString('zh-TW', { minimumFractionDigits: 0 })}`
+export function fmtMoney(n: number | string | null | undefined, symbol = 'NT$'): string {
+  if (n == null || n === '') return '—'
+  const v = Number(n)
+  if (!Number.isFinite(v)) return '—'
+  const s = Math.abs(v).toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+  return `${v < 0 ? '-' : ''}${symbol} ${s}`
 }
 
 /** Role 標籤與顏色 */

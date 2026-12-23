@@ -218,7 +218,6 @@ function close() { emit('update:show', false) }
 
 <style scoped>
 /* Modal backdrop（複製自 PosView.vue 共用樣式） */
-.modal-backdrop-custom { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1050; display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 16px; }
 .modal-box-sm { background: #fff; border-radius: 12px; width: 420px; max-width: 95vw; box-shadow: 0 20px 60px rgba(0,0,0,.3); max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
 .modal-box-sm .modal-body { overflow-y: auto; flex: 1 1 auto; }
 

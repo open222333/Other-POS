@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { PosSale, PosItem } from '@/types'
 import { ORDER_TYPE_LABEL } from '@/components/pos/types'
 import { ref, onMounted } from 'vue'
 import http from '@/api'
 import { useToastStore } from '@/stores/toast'
 import { usePayLabels } from '@/composables/usePayLabels'
-import { fmtDate, localDateStr, SALE_STATUS_LABEL, SALE_STATUS_COLOR, SALE_REFUNDABLE } from '@/utils/format'
+import { fmtDate, localDateStr, SALE_STATUS_LABEL, SALE_STATUS_COLOR, SALE_REFUNDABLE, fmtMoney } from '@/utils/format'
 import LoadMore from '@/components/LoadMore.vue'
 import { appConfirm } from '@/composables/useConfirm'
 
@@ -69,35 +70,7 @@ async function onFileChange(e: Event) {
   }
 }
 
-interface PosItem {
-  product_name: string   // 品項名稱（欄位名沿用 WMS 版）
-  customizations_selected?: { group_name: string; choice_name: string; extra_price: number }[]
-  quantity: number
-  unit_price: number
-  subtotal: number
-}
-
-interface PosSaleRecord {
-  _id: string
-  order_no: string
-  source?: string
-  order_type?: string   // [P11]
-  cashier?: string
-  items: PosItem[]
-  subtotal: number
-  discount: number
-  total_amount: number
-  payment_type: string
-  cash_amount?: number
-  change_amount?: number
-  status: string
-  payment_error?: string
-  provider_txn_id?: string
-  remark?: string
-  created_at: string
-}
-
-const sales = ref<PosSaleRecord[]>([])
+const sales = ref<PosSale[]>([])
 const loading = ref(false)
 const dateFrom = ref('')
 const dateTo = ref('')
@@ -105,7 +78,7 @@ const cashierFilter = ref('')
 const statusFilter = ref('')
 const sourceFilter = ref('')
 
-const selectedSale = ref<PosSaleRecord | null>(null)
+const selectedSale = ref<PosSale | null>(null)
 const showModal = ref(false)
 const refundReason = ref('')
 const refunding = ref(false)
@@ -154,7 +127,7 @@ async function loadSales(append = false) {
   }
 }
 
-function openDetail(sale: PosSaleRecord) {
+function openDetail(sale: PosSale) {
   selectedSale.value = sale
   refundReason.value = ''
   showModal.value = true
@@ -290,7 +263,7 @@ onMounted(() => {
                 {{ s.discount > 0 ? `-$${Number(s.discount).toLocaleString()}` : '—' }}
               </td>
               <td class="text-end fw-bold text-primary">
-                ${{ Number(s.total_amount || 0).toLocaleString() }}
+                {{ fmtMoney(s.total_amount || 0) }}
               </td>
               <td class="small">{{ payLabel(s.payment_type) }}</td>
               <td>
@@ -342,31 +315,31 @@ onMounted(() => {
                     </template>
                   </td>
                   <td class="text-end">{{ item.quantity }}</td>
-                  <td class="text-end">${{ Number(item.unit_price).toLocaleString() }}</td>
-                  <td class="text-end fw-bold">${{ Number(item.subtotal).toLocaleString() }}</td>
+                  <td class="text-end">{{ fmtMoney(item.unit_price) }}</td>
+                  <td class="text-end fw-bold">{{ fmtMoney(item.subtotal) }}</td>
                 </tr>
               </tbody>
             </table>
             <div class="small">
               <div class="d-flex justify-content-between mb-1">
                 <span class="text-muted">小計</span>
-                <span>${{ Number(selectedSale.subtotal || 0).toLocaleString() }}</span>
+                <span>{{ fmtMoney(selectedSale.subtotal || 0) }}</span>
               </div>
               <div class="d-flex justify-content-between mb-1">
                 <span class="text-muted">折扣</span>
-                <span>-${{ Number(selectedSale.discount || 0).toLocaleString() }}</span>
+                <span>-{{ fmtMoney(selectedSale.discount || 0) }}</span>
               </div>
               <div class="d-flex justify-content-between fw-bold border-top pt-1 mt-1">
                 <span>合計</span>
-                <span class="text-primary">${{ Number(selectedSale.total_amount).toLocaleString() }}</span>
+                <span class="text-primary">{{ fmtMoney(selectedSale.total_amount) }}</span>
               </div>
             </div>
             <hr />
             <div class="small text-muted">
               <div>付款方式：{{ payLabel(selectedSale.payment_type) }}</div>
               <div v-if="(selectedSale.cash_amount ?? 0) > 0">
-                收現：${{ Number(selectedSale.cash_amount).toLocaleString() }}
-                · 找零：${{ Number(selectedSale.change_amount || 0).toLocaleString() }}
+                收現：{{ fmtMoney(selectedSale.cash_amount) }}
+                · 找零：{{ fmtMoney(selectedSale.change_amount || 0) }}
               </div>
               <div>收銀：{{ selectedSale.cashier || '—' }}</div>
               <div v-if="selectedSale.remark">備註：{{ selectedSale.remark }}</div>

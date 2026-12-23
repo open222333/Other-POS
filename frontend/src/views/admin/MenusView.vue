@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fmtMoney } from '@/utils/format'
 import { useFieldErrors } from '@/composables/useFieldErrors'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import http from '@/api'
@@ -516,7 +517,7 @@ onMounted(() => {
                     <span v-if="item.color" class="color-dot" :style="{ background: item.color }"></span>{{ item.name }}
                   </td>
                   <td class="small text-muted">{{ item.category || '—' }}</td>
-                  <td class="text-end">${{ Number(item.price || 0).toLocaleString() }}</td>
+                  <td class="text-end">{{ fmtMoney(item.price || 0) }}</td>
                   <td>
                     <span v-if="item.applied_group_ids?.length" class="badge bg-indigo">
                       <i class="bi bi-sliders2 me-1"></i>{{ item.applied_group_ids.length }} 組

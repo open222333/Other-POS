@@ -4,6 +4,7 @@ import QRCode from 'qrcode'
 import http from '@/api'
 import { useToastStore } from '@/stores/toast'
 import { appConfirm } from '@/composables/useConfirm'
+import { parseServerDate, fmtDateTime } from '@/utils/format'
 
 const toast = useToastStore()
 
@@ -63,7 +64,7 @@ async function genAll() {
 }
 
 function toUtcDate(isoStr: string): Date {
-  return new Date(isoStr.endsWith('Z') || isoStr.includes('+') ? isoStr : isoStr + 'Z')
+  return parseServerDate(isoStr) ?? new Date(NaN)
 }
 
 function isExpired(e: TableEntry) {
@@ -73,17 +74,14 @@ function isExpired(e: TableEntry) {
 
 function fmtExpiry(isoStr: string) {
   if (!isoStr) return '--'
-  const d = toUtcDate(isoStr)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return fmtDateTime(isoStr, { fallback: '--' })
 }
 
 function nextRefreshStr() {
   if (!ttlEnabled.value) return '不自動刷新'
   if (!lastRefresh.value) return '--'
   const next = new Date(toUtcDate(lastRefresh.value).getTime() + ttlHours.value * 3600 * 1000)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${next.getFullYear()}-${pad(next.getMonth()+1)}-${pad(next.getDate())} ${pad(next.getHours())}:${pad(next.getMinutes())}`
+  return fmtDateTime(next, { fallback: '--' })
 }
 
 // ── 載入 ────────────────────────────────────────────────

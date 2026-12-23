@@ -53,118 +53,91 @@ export interface UserTemplate {
 }
 
 // ─── Customer Order ──────────────────────────────────────
+// ─── 以下型別對齊後端輸出（src/models/*.py 的 _fmt／to_json）。頁面請從這裡 import，不要再各自宣告 ───
+
+// ─── 顧客點單（customer_orders）──────────────────────────
+/** 後端 src/constants.py CustomerOrderStatus */
 export type OrderStatus = 'pending' | 'processing' | 'completed' | 'cancelled'
 
-export interface OrderItem {
-  product_id:   string
-  product_name: string
-  quantity:     number
-  price:        number
+export interface CustOrderItem {
+  item_id:         string
+  item_name:       string
+  qty:             number
+  price:           number
+  customizations?: string[]
+  note?:           string
+}
+
+export interface StatusLogEntry {
+  status: string
+  by:     string
+  at:     string
 }
 
 export interface CustomerOrder {
-  _id:        string
-  table_no:   string
-  items:      OrderItem[]
-  total:      number
-  status:     OrderStatus
-  note:       string
-  created_at: string
-  updated_at: string
+  _id:         string
+  order_no:    string
+  table_no:    string
+  items:       CustOrderItem[]
+  total:       number
+  status:      OrderStatus | string
+  remark?:     string
+  store_id?:   string | null
+  created_at:  string
+  updated_at?: string
+  status_log?: StatusLogEntry[]
 }
 
-// ─── POS ─────────────────────────────────────────────────
+// ─── POS 銷售單（pos_orders）─────────────────────────────
+/** 後端 src/constants.py PosOrderStatus；名稱與顏色見 utils/format.ts SALE_STATUS_LABEL */
+export type SaleStatus = 'pending' | 'completed' | 'refunding' | 'refunded'
+  | 'payment_failed' | 'payment_error' | 'refund_error'
+
 export interface PosItem {
-  menu_item_id: string | null
-  product_name: string   // 品項名稱（欄位名沿用 WMS 版）
-  quantity:     number
-  price:        number
-  subtotal:     number
+  menu_item_id?:            string | null
+  product_name:             string   // 品項名稱（欄位名沿用 WMS 版）
+  unit?:                    string
+  quantity:                 number
+  unit_price:               number
+  subtotal:                 number
+  customizations_selected?: { group_name: string; choice_name: string; extra_price: number }[]
 }
 
 export interface PosSale {
-  _id:            string
-  items:          PosItem[]
-  total:          number
-  discount:       number
-  paid:           number
-  change:         number
-  payment_method: string
-  operator:       string
-  note:           string
-  refunded:       boolean
-  created_at:     string
+  _id:              string
+  order_no:         string
+  source?:          string        // pos / cust_order / ubereats / foodpanda
+  order_type?:      string        // [P11] 見 components/pos/types.ts ORDER_TYPES
+  cashier?:         string
+  store_id?:        string | null
+  items:            PosItem[]
+  subtotal:         number
+  discount:         number
+  total_amount:     number
+  payment_type:     string
+  cash_amount?:     number
+  card_amount?:     number
+  change_amount?:   number
+  status:           SaleStatus | string
+  payment_error?:   string
+  provider_txn_id?: string
+  remark?:          string
+  refund_reason?:   string
+  created_at:       string
+  refunded_at?:     string
 }
 
-// ─── Menu ────────────────────────────────────────────────
-export interface MenuCategory {
-  _id:        string
-  name:       string
-  sort_order: number
-  enabled:    boolean
-}
-
-export interface MenuItem {
-  _id:         string
-  name:        string
-  category_id: string | null
-  price:       number
-  description: string
-  image_url:   string
-  enabled:     boolean
-  sort_order:  number
-}
-
-export interface Menu {
-  _id:        string
-  name:       string
-  categories: MenuCategory[]
-  items:      MenuItem[]
-  is_active:  boolean
-}
-
-// ─── Delivery ────────────────────────────────────────────
+// ─── 外送 ────────────────────────────────────────────────
 export type DeliveryPlatform = 'ubereats' | 'foodpanda'
-export type DeliveryOrderStatus = 'pending' | 'accepted' | 'completed' | 'cancelled'
+/** 後端 src/constants.py DeliveryOrderStatus（只能往前推進） */
+export type DeliveryOrderStatus = 'new' | 'confirmed' | 'preparing' | 'ready'
+  | 'picked_up' | 'delivered' | 'cancelled'
 
-export interface DeliveryOrder {
-  _id:        string
-  platform:   DeliveryPlatform
-  order_id:   string
-  items:      OrderItem[]
-  total:      number
-  status:     DeliveryOrderStatus
-  created_at: string
-}
-
-// ─── Log ─────────────────────────────────────────────────
-export interface LogEntry {
-  _id:        string
-  action:     string
-  target:     string
-  detail:     string
-  operator:   string
-  created_at: string
-}
-
-// ─── Settings ────────────────────────────────────────────
-export interface SystemSettings {
-  pos_default_menu_id:  string | null
-  pos_default_store_id: string | null
-}
-
+// ─── 設定 ────────────────────────────────────────────────
 export interface PaymentMethod {
   id:         string
   label:      string
   enabled:    boolean
   has_cash:   boolean
   sort_order: number
-}
-
-// ─── Analytics ───────────────────────────────────────────
-export interface SalesSummary {
-  date:     string
-  revenue:  number
-  orders:   number
-  items:    number
 }

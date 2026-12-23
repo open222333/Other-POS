@@ -70,6 +70,14 @@ Redis:
 - **Vite Build Cache**：build 不更新時執行 `rm -rf node_modules/.vite` 後重 build
 - **Docker Dev 模式**：`docker-compose.dev.yml` 覆寫 nginx 為 volume mount，本機 `npm run build` + `restart nginx` 即生效
 
+## 前端寫法約定
+
+- **API 呼叫**：頁面直接用 `@/api`（axios 實例 `http`）寫路徑，路徑對照 `docs/API.md`；同一組端點被兩個以上頁面使用時才抽成 `src/api/*.ts`（現有：`store`、`custOrder`、`delivery`）。不要再建沒人引用的 API 模組
+- **型別**：後端回傳的資料型別放 `src/types/index.ts`（對齊 `src/models/*.py` 的輸出），頁面 import，不要各自宣告
+- **時間與金額**：一律用 `utils/format.ts`（`parseServerDate`、`fmtDate`、`fmtDateTime`、`fmtTime`、`fmtShortDateTime`、`localDateStr`、`fmtMoney`、`payLabel`）
+- **彈窗**：POS 自製彈窗用全域 `.modal-backdrop-custom`（疊在其他彈窗上加 `.modal-top`），Esc／鎖捲動／焦點由 `plugins/modalEnhancer.ts` 處理
+- **權限判斷**：用 `auth.can('pos.refund')`（`config/permissions.ts`），不要在元件寫死角色清單；代碼表與角色等級和後端的一致性由 `tests/unit/test_frontend_codes.py` 把關
+
 ## 測試工具
 
 ```bash

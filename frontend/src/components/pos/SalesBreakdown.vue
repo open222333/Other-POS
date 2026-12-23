@@ -49,7 +49,7 @@
         <div v-for="t in types" :key="t.order_type" class="sb-type">
           <div class="d-flex justify-content-between small">
             <span class="fw-semibold">{{ t.label }}</span>
-            <span>{{ t.orders }} 單 · NT$ {{ fmt(t.amount) }}</span>
+            <span>{{ t.orders }} 單 · {{ fmtMoney(t.amount) }}</span>
           </div>
           <div class="sb-inline-track"><div class="sb-inline-bar" :style="{ width: pct(t.amount, maxTypeAmt) }"></div></div>
         </div>
@@ -60,6 +60,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { fmtMoney } from '@/utils/format'
 
 export interface HourRow { hour: number; orders: number; amount: number }
 export interface ItemRow { name: string; quantity: number; amount: number }
@@ -73,7 +74,8 @@ const props = defineProps<{
   maxItems?:      number
 }>()
 
-const fmt = (n: number) => Number(n || 0).toLocaleString()
+// 圖表內的數字不帶幣別；有幣別的地方用 fmtMoney
+const fmt = (n: number) => fmtMoney(n || 0, '').trim()
 const pct = (v: number, max: number) => `${max > 0 ? Math.max(2, (v / max) * 100) : 0}%`
 
 // 只顯示第一個到最後一個有營業的時段（含中間空檔），避免 24 欄大多是 0

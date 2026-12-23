@@ -50,7 +50,6 @@ function qtyNumpadBack() {
 
 <style scoped>
 /* Modal backdrop（複製自 PosView.vue 共用樣式） */
-.modal-backdrop-custom { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1050; display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 16px; }
 
 .modal-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #e9ecef; }
 .modal-title  { font-size: 1rem; font-weight: 600; margin: 0; }

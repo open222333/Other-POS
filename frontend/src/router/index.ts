@@ -46,15 +46,7 @@ const router = createRouter({
   ],
 })
 
-// ── Bootstrap modal 殘留清理 ──────────────────────────────
-// Bootstrap JS 開 modal 時會在 <body> 插入 .modal-backdrop 並加 modal-open class。
-// Vue Router 導航只銷毀 Vue 元件，Bootstrap 的副作用不會自動清除，導致頁面卡住。
 router.afterEach((to) => {
-  document.querySelectorAll('.modal-backdrop').forEach(el => el.remove())
-  document.body.classList.remove('modal-open')
-  document.body.style.removeProperty('overflow')
-  document.body.style.removeProperty('padding-right')
-
   const pageTitle = to.matched.map(r => r.meta?.title).filter(Boolean).slice(-1)[0] as string | undefined   // 不用 .at()：舊版 iOS Safari 不支援
   document.title = pageTitle ? `${pageTitle} — ${APP}` : APP
 })

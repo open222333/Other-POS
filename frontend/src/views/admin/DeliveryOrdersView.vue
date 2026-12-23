@@ -93,7 +93,7 @@ onMounted(() => load())
               <span class="order-status" :class="STATUS_MAP[o.status]?.cls">{{ STATUS_MAP[o.status]?.label || o.status }}</span>
               <div v-if="o.platform_status" class="text-muted fz-70">平台：{{ o.platform_status }}</div>
             </td>
-            <td class="text-end">${{ Number(o.total_amount||0).toFixed(0) }}</td>
+            <td class="text-end">{{ fmtMoney(o.total_amount||0) }}</td>
             <td><small class="text-muted">{{ fmtDate(o.placed_at || o.created_at) }}</small></td>
             <td>
               <div class="d-flex gap-1 justify-content-end justify-content-md-start flex-wrap">

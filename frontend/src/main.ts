@@ -6,8 +6,7 @@ import App from '@/App.vue'
 // Bootstrap CSS + Icons
 import 'bootstrap/dist/css/bootstrap.min.css'
 import 'bootstrap-icons/font/bootstrap-icons.min.css'
-// Bootstrap JS (for dropdowns, modals via data-bs-*)
-import 'bootstrap/dist/js/bootstrap.bundle.min.js'
+// Bootstrap JS 不載入：彈窗都是自製元件（plugins/modalEnhancer），沒有用到 data-bs-* 互動元件
 // 全域樣式（CSS variables, .table-card, .stat-card, order badges…）
 import './style.css'
 

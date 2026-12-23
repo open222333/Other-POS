@@ -79,7 +79,7 @@
                 <div class="hist-amount">
                   <div class="hist-total"
                        :class="{ 'text-decoration-line-through text-muted': o.status === 'refunded' }">
-                    NT$&nbsp;{{ o.total_amount?.toLocaleString() }}
+                    {{ fmtMoney(o.total_amount) }}
                   </div>
                   <div v-if="o.discount > 0" class="hist-discount">折 -{{ o.discount }}</div>
                 </div>
@@ -103,12 +103,12 @@
                   </div>
                   <div class="hdi-right">
                     <span class="hdi-qty">× {{ item.quantity }}</span>
-                    <span class="hdi-price">NT$&nbsp;{{ (item.unit_price * item.quantity).toLocaleString() }}</span>
+                    <span class="hdi-price">{{ fmtMoney(item.unit_price * item.quantity) }}</span>
                   </div>
                 </div>
                 <div v-if="o.discount > 0" class="hist-detail-discount">
                   <span>折扣</span>
-                  <span class="text-danger fw-bold">- NT$ {{ o.discount }}</span>
+                  <span class="text-danger fw-bold">-{{ fmtMoney(o.discount) }}</span>
                 </div>
 
                 <!-- [P9] 前台整筆退款（後端權限：店長 operator 以上） -->
@@ -141,7 +141,7 @@
           <div class="hist-summary" v-if="historyOrders.length">
             今日實收合計：
             <strong class="text-primary fz-110">
-              NT$&nbsp;{{ historyTotal.toLocaleString() }}
+              {{ fmtMoney(historyTotal) }}
             </strong>
             <span class="text-muted small ms-2">（不含退款）</span>
           </div>
@@ -163,7 +163,7 @@ import { useAuthStore } from '@/stores/auth'
 import http from '@/api'
 import SalesBreakdown from './SalesBreakdown.vue'
 import { ORDER_TYPE_LABEL } from './types'
-import { SALE_STATUS_LABEL, SALE_STATUS_COLOR, SALE_REFUNDABLE, localDateStr } from '@/utils/format'
+import { SALE_STATUS_LABEL, SALE_STATUS_COLOR, SALE_REFUNDABLE, localDateStr, fmtTime, fmtMoney } from '@/utils/format'
 import { usePayLabels } from '@/composables/usePayLabels'
 
 const props = defineProps<{
@@ -205,7 +205,7 @@ async function showStats() {
 
 // ── [P9] 退款 ─────────────────────────────────────
 const auth         = useAuthStore()
-const canRefund    = computed(() => ['operator', 'admin', 'super_admin'].includes(auth.role ?? ''))
+const canRefund    = computed(() => auth.can('pos.refund'))
 const refundingId  = ref<string | null>(null)
 const refundReason = ref('')
 const refundBusy   = ref(false)
@@ -232,10 +232,7 @@ async function confirmRefund(o: any) {
 }
 
 // ── 今日銷售記錄 ──────────────────────────────────
-const todayStr = computed(() => {
-  const d = new Date()
-  return `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`
-})
+const todayStr = computed(() => localDateStr().replace(/-/g, '/'))
 
 const historyTotal = computed(() =>
   historyOrders.value
@@ -243,11 +240,6 @@ const historyTotal = computed(() =>
     .reduce((s, o) => s + (o.total_amount || 0), 0)
 )
 
-function fmtTime(iso: string): string {
-  if (!iso) return ''
-  const d = new Date(iso.includes('Z') || iso.includes('+') ? iso : iso + 'Z')
-  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
-}
 
 const { payLabel } = usePayLabels()
 
@@ -280,7 +272,6 @@ watch(() => props.show, val => {
 .hist-refund-form { display: flex; gap: 6px; width: 100%; }
 
 /* Modal backdrop（複製自 PosView.vue 共用樣式） */
-.modal-backdrop-custom { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1050; display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 16px; }
 
 .modal-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #e9ecef; }
 .modal-title  { font-size: 1rem; font-weight: 600; margin: 0; }
