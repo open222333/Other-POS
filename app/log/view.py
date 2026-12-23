@@ -11,6 +11,7 @@ import io
 import json
 import logging
 from datetime import datetime
+from src.timeutil import utcnow
 
 from flask import Blueprint, jsonify, request, Response, stream_with_context
 from flask_jwt_extended import jwt_required, get_jwt_identity
@@ -47,13 +48,13 @@ def _maybe_auto_cleanup():
         if last_str:
             try:
                 last_dt = datetime.fromisoformat(last_str)
-                elapsed = (datetime.utcnow() - last_dt).total_seconds()
+                elapsed = (utcnow() - last_dt).total_seconds()
                 if elapsed < _AUTO_CLEANUP_INTERVAL:
                     return   # 不到 1 天，跳過
             except ValueError:
                 pass
         deleted = Log.cleanup_old(days)
-        SystemSettings.set('log_last_cleanup_at', datetime.utcnow().isoformat())
+        SystemSettings.set('log_last_cleanup_at', utcnow().isoformat())
         if deleted:
             logger.info('auto-cleanup: removed %d log entries older than %d days', deleted, days)
     except Exception as e:
@@ -194,7 +195,7 @@ def export_logs():
             ])
             yield buf.getvalue(); buf.seek(0); buf.truncate()
 
-    ts = datetime.utcnow().strftime('%Y%m%d_%H%M%S')
+    ts = utcnow().strftime('%Y%m%d_%H%M%S')
     filename = f'logs_{ts}.csv'
     return Response(
         stream_with_context(generate()),
@@ -321,7 +322,7 @@ def cleanup_logs():
         return jsonify({'success': False, 'message': '保留天數未設定或為 0，無法清除'}), 400
 
     deleted = Log.cleanup_old(days)
-    SystemSettings.set('log_last_cleanup_at', datetime.utcnow().isoformat())
+    SystemSettings.set('log_last_cleanup_at', utcnow().isoformat())
 
     operator = get_jwt_identity()
     Log.create(operator, '操作紀錄清除', f'days={days} deleted={deleted}')

@@ -51,7 +51,7 @@
   - 以上皆可用 `conf/config.ini` 的 `[GUNICORN]` 區段（`WORKERS` / `THREADS` / `MAX_REQUESTS` / `MAX_REQUESTS_JITTER`）或環境變數 `GUNICORN_*` 覆寫；調高 `WORKERS` 時記得同步調高 `API_MEM_LIMIT`。
 - **MongoDB WiredTiger 快取**：容器記憶體上限 1g 時，MongoDB 7 會依 cgroup 上限自動把快取設為最小值 256MB，不需另外調整；若調高 `limits.memory`，快取會跟著放大（約為 (上限 − 1GB) × 50%）。
 - **Disk 20GB 是最低限度**：主要消耗來自 Docker image/volume（`docker system df` 可查）與 MongoDB 資料增長；接近滿版時可執行 `docker image prune -f`、`docker builder prune -f`（**不要**用 `docker system prune -a --volumes`，會刪資料 volume）。長期營運或資料量大建議直接抓 30GB 以上。
-- **容器日誌長期無限增長**：各服務已在 `docker-compose.{api,nginx,db}.yml` 設定 `logging.options`（`max-size: 10m`、`max-file: 3`），限制 Docker 擷取的 stdout/stderr（`docker logs` 可見的部分）。**但 nginx 的 access/error log 是透過 bind mount 直接寫到 `./logs/nginx/*.log`，不經過 Docker log driver，上述設定對它不生效**，需另外在主機設定 logrotate（範本：`conf/logrotate/wms-nginx`，用法見檔案開頭註解）。
+- **容器日誌長期無限增長**：各服務已在 `docker-compose.{api,nginx,db}.yml` 設定 `logging.options`（`max-size: 10m`、`max-file: 3`），限制 Docker 擷取的 stdout/stderr（`docker logs` 可見的部分）。**但 nginx 的 access/error log 是透過 bind mount 直接寫到 `./logs/nginx/*.log`，不經過 Docker log driver，上述設定對它不生效**，需另外在主機設定 logrotate（範本：`conf/logrotate/pos-nginx`，用法見檔案開頭註解）。
 - **Swap 是低 RAM 主機的安全網，不是效能來源**：1GB RAM 務必開 1GB 以上 swap，避免 build 前端或 MongoDB 索引重建時被 OOM kill；2GB 以上 RAM 可視情況減少依賴。設定範例（Ubuntu）：
   ```bash
   sudo fallocate -l 2G /swapfile
@@ -500,7 +500,7 @@ k6 run --env BASE_URL=http://your-server --env ADMIN_PASS=<密碼> --env VUS=20 
 ```
 使用者 → 主機 nginx:80/443 → 127.0.0.1:5000（Docker app 容器）→ MongoDB 容器
                 ↓ 靜態檔
-         /opt/wms/frontend-dist/（主機本地目錄）
+         /opt/pos/frontend-dist/（主機本地目錄）
 ```
 
 設定檔位置：
@@ -524,8 +524,8 @@ k6 run --env BASE_URL=http://your-server --env ADMIN_PASS=<密碼> --env VUS=20 
 cd frontend
 npm ci && npm run build          # 產物輸出至 ../frontend-dist/
 
-# 同步至伺服器（以 /opt/wms 為例）
-rsync -av --delete frontend-dist/ user@server:/opt/wms/frontend-dist/
+# 同步至伺服器（以 /opt/pos 為例）
+rsync -av --delete frontend-dist/ user@server:/opt/pos/frontend-dist/
 ```
 
 > 若直接在伺服器上 build，需先安裝 Node.js 18+（`apt install -y nodejs npm` 或 nvm）。
@@ -566,14 +566,14 @@ sudo systemctl enable --now nginx
 
 選擇其中一種模式：
 
-設定檔使用字面值範例（`admin.example.com` / `order.example.com` / `/opt/wms`），複製前在編輯器中搜尋取代為實際值：
+設定檔使用字面值範例（`admin.example.com` / `order.example.com` / `/opt/pos`），複製前在編輯器中搜尋取代為實際值：
 
 ```bash
 # ── 模式一：HTTP ────────────────────────────────────────────
 # 編輯 conf/nginx/host/http.conf，搜尋取代：
 #   admin.example.com → 後台管理域名（或 _ 接受所有請求）
 #   order.example.com → 顧客點餐域名
-#   /opt/wms          → 專案根目錄（含 frontend-dist/）
+#   /opt/pos          → 專案根目錄（含 frontend-dist/）
 sudo cp conf/nginx/host/http.conf /etc/nginx/sites-available/flask-app
 
 # ── 模式二：Cloudflare Origin CA SSL ──────────────────────
@@ -662,19 +662,19 @@ sudo systemctl enable --now mongod
 > nginx 以 `www-data` 執行，`/root/` 權限為 `700`，nginx 無法讀取靜態檔，會出現 `(13: Permission denied)` 錯誤。  
 > 若已部署在 `/root/`，請先搬移：
 > ```bash
-> sudo mv /root/erp_wms /opt/wms
-> sudo chown -R www-data:www-data /opt/wms
+> sudo mv /root/erp_wms /opt/pos
+> sudo chown -R www-data:www-data /opt/pos
 > ```
 
 ```bash
-# 建議放在 /opt/wms（可自訂）
-sudo mkdir -p /opt/wms
-sudo chown -R www-data:www-data /opt/wms
+# 建議放在 /opt/pos（可自訂）
+sudo mkdir -p /opt/pos
+sudo chown -R www-data:www-data /opt/pos
 
 # 上傳或 git clone 專案（以 www-data 身份，或 clone 後再 chown）
-cd /opt/wms
+cd /opt/pos
 git clone <你的倉庫網址> .   # 或 scp / rsync 上傳
-sudo chown -R www-data:www-data /opt/wms
+sudo chown -R www-data:www-data /opt/pos
 
 # 建立虛擬環境並安裝套件
 python3 -m venv venv
@@ -691,12 +691,12 @@ pip install gunicorn          # 正式部署用 WSGI 伺服器
 # 在開發機 build 後 rsync 上傳（推薦）
 cd frontend
 npm ci && npm run build        # 輸出至 ../frontend-dist/
-rsync -av --delete ../frontend-dist/ user@server:/opt/wms/frontend-dist/
+rsync -av --delete ../frontend-dist/ user@server:/opt/pos/frontend-dist/
 
 # 或直接在伺服器上 build（需 Node.js 18+）
 # curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
 # sudo apt install -y nodejs
-cd /opt/wms/frontend && npm ci && npm run build
+cd /opt/pos/frontend && npm ci && npm run build
 ```
 
 > `frontend-dist/` 為純靜態檔案，build 後 Node.js 可以移除，不影響 nginx serving。
@@ -749,9 +749,9 @@ After=network.target mongod.service
 [Service]
 User=www-data
 Group=www-data
-WorkingDirectory=/opt/wms
-Environment="PATH=/opt/wms/venv/bin"
-ExecStart=/opt/wms/venv/bin/gunicorn -c gunicorn.py run:app
+WorkingDirectory=/opt/pos
+Environment="PATH=/opt/pos/venv/bin"
+ExecStart=/opt/pos/venv/bin/gunicorn -c gunicorn.py run:app
 Restart=on-failure
 RestartSec=5
 
@@ -761,7 +761,7 @@ WantedBy=multi-user.target
 
 ```bash
 # 也需要讓 www-data 能讀取專案（包含 conf/）
-sudo chown -R www-data:www-data /opt/wms
+sudo chown -R www-data:www-data /opt/pos
 
 # 啟用並啟動服務
 sudo systemctl daemon-reload
@@ -804,7 +804,7 @@ server {
 
     # ── Vue SPA 靜態檔案 ─────────────────────────────────────
     location / {
-        root  /opt/wms/frontend-dist;
+        root  /opt/pos/frontend-dist;
         try_files $uri $uri/ /index.html;
     }
 }
@@ -851,7 +851,7 @@ server {
     }
 
     location / {
-        root  /opt/wms/frontend-dist;
+        root  /opt/pos/frontend-dist;
         try_files $uri $uri/ /index.html;
     }
 }
@@ -880,7 +880,7 @@ sudo systemctl reload nginx
 
 ```bash
 # 手動執行一次以產生 SECRET_KEY 並建立預設 admin（需在虛擬環境中）
-cd /opt/wms
+cd /opt/pos
 source venv/bin/activate
 python run.py   # 看到 [init] 訊息後 Ctrl+C，交由 systemd 管理
 
@@ -923,7 +923,7 @@ mongosh wms --eval "db.users.countDocuments()"   # 快速確認資料
 ### 更新程式碼
 
 ```bash
-cd /opt/wms
+cd /opt/pos
 git pull                           # 拉取最新版本
 
 # 若有新套件
@@ -932,12 +932,12 @@ pip install -r requirements.txt
 
 # ── 若有前端變更 ──────────────────────────────────────────────
 # 方式一：直接在伺服器上 build（需已安裝 Node.js 18+）
-cd /opt/wms/frontend
+cd /opt/pos/frontend
 npm ci && npm run build            # 產物輸出至 ../frontend-dist/
-cd /opt/wms
+cd /opt/pos
 
 # 方式二：在開發機 build 後 rsync 上傳（不需伺服器安裝 Node.js）
-# rsync -av --delete frontend-dist/ user@server:/opt/wms/frontend-dist/
+# rsync -av --delete frontend-dist/ user@server:/opt/pos/frontend-dist/
 
 sudo systemctl restart wms         # 重啟 gunicorn（後端程式碼變更後必做）
 ```

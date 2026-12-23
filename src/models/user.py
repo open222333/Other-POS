@@ -1,4 +1,5 @@
 from datetime import datetime
+from src.timeutil import utcnow
 from bson import ObjectId
 import bcrypt
 from src.mongo import get_db
@@ -6,6 +7,16 @@ from src.mongo import get_db
 # super_admin: 主帳號，無 store_ids，可見所有店家資料
 # admin/operator/cashier/viewer: 店家帳號，帶 store_ids，僅見指定店家
 ROLES = ['super_admin', 'admin', 'operator', 'cashier', 'viewer']
+
+MIN_PASSWORD_LEN = 6   # 與前端表單一致；原本只有前端檢查
+
+
+def password_error(password: str) -> str | None:
+    """密碼規則不符時回錯誤訊息"""
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD_LEN:
+        return f'密碼至少需 {MIN_PASSWORD_LEN} 碼'
+    return None
+
 
 _UNSET = object()   # sentinel — 區分「未傳入」與「傳入 None / ''」
 
@@ -76,7 +87,7 @@ class User:
             'password':   hashed.decode(),
             'role':       role,
             'store_ids':  [ObjectId(sid) for sid in store_ids if sid] if store_ids else [],
-            'created_at': datetime.utcnow(),
+            'created_at': utcnow(),
         }
         if template_id:
             doc['template_id'] = template_id
@@ -132,7 +143,7 @@ class User:
         except Exception:   # noqa: BLE001
             r = None
         u = cls._col().find_one({'username': username}, {'token_version': 1, 'locked': 1})
-        v = None if (not u or (u.get('locked') and username != '__guest__')) else int(u.get('token_version', 0))
+        v = None if (not u or u.get('locked')) else int(u.get('token_version', 0))
         if r is not None:
             try:
                 r.setex(_tv_key(username), TV_CACHE_TTL, json.dumps(v))
@@ -145,20 +156,6 @@ class User:
         """回傳使用者第一個 store_id（相容舊邏輯需要單一 store 的情況）。"""
         ids = user_doc.get('store_ids', [])
         return str(ids[0]) if ids else None
-
-    @classmethod
-    def ensure_guest_user(cls) -> None:
-        """啟動時確保 __guest__ 系統帳號存在（鎖定，不可刪除）。"""
-        if cls._col().find_one({'username': '__guest__'}):
-            return
-        hashed = bcrypt.hashpw(b'__guest__', bcrypt.gensalt())
-        cls._col().insert_one({
-            'username':   '__guest__',
-            'password':   hashed.decode(),
-            'role':       'viewer',
-            'locked':     True,
-            'created_at': datetime.utcnow(),
-        })
 
     @classmethod
     def delete(cls, user_id: str) -> bool:

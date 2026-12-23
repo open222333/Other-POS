@@ -6,6 +6,8 @@ TW base URL: https://tw.fd-api.com
 import hmac, hashlib, json, logging
 import requests
 
+from app.delivery.adapters.base import WebhookVerifierMixin
+
 logger = logging.getLogger(__name__)
 
 # [D1] foodpanda status.code → 內部狀態（key 小寫）。
@@ -31,7 +33,10 @@ STATUS_MAP = {
 }
 
 
-class FoodpandaClient:
+class FoodpandaClient(WebhookVerifierMixin):
+    PLATFORM_LABEL = 'foodpanda'
+    CONFIG_SECTION = 'FOODPANDA'
+
     """foodpanda Vendor API 客戶端"""
 
     def __init__(self, api_key: str, vendor_code: str,
@@ -108,39 +113,6 @@ class FoodpandaClient:
                          json=menu_payload, timeout=15)
         r.raise_for_status()
         return r.json()
-
-    def update_product_availability(self, product_id: str,
-                                    available: bool) -> bool:
-        """更新單品上架 / 下架狀態"""
-        url = f'{self.base_url}/api/v5/vendors/{self.vendor_code}/menu/products/{product_id}'
-        r = requests.patch(url, headers=self._headers(), json={
-            'active': available,
-        }, timeout=10)
-        return r.status_code in (200, 204)
-
-    def update_product_price(self, product_id: str, price: float) -> bool:
-        """更新單品售價（原幣，非分）"""
-        url = f'{self.base_url}/api/v5/vendors/{self.vendor_code}/menu/products/{product_id}'
-        r = requests.patch(url, headers=self._headers(), json={
-            'price': price,
-        }, timeout=10)
-        return r.status_code in (200, 204)
-
-    # ─────────────────────────────────────────────
-    #  Webhook 驗簽
-    # ─────────────────────────────────────────────
-    def verify_webhook(self, payload_bytes: bytes, signature: str) -> bool:
-        """
-        驗證 foodpanda webhook X-FP-Signature header。
-        signature = HMAC-SHA256(secret, payload)
-        """
-        if not self.webhook_secret:
-            logger.error('foodpanda webhook_secret 未設定，所有 webhook 請求將被拒絕（請在設定檔加入 [FOODPANDA] WEBHOOK_SECRET）')
-            return False
-        expected = hmac.new(
-            self.webhook_secret.encode(), payload_bytes, hashlib.sha256
-        ).hexdigest()
-        return hmac.compare_digest(expected, signature)
 
     # ─────────────────────────────────────────────
     #  正規化：foodpanda 訂單 → 標準格式
@@ -250,29 +222,3 @@ def parse_option_groups(menu: dict) -> list:
                     'choices':     choices,
                 })
     return groups
-
-
-def build_menu_from_products(products: list,
-                              category_name: str = '全部商品') -> dict:
-    """
-    將系統 products 列表轉成 foodpanda Menu API 格式。
-    """
-    fp_products = []
-    for p in products:
-        if p.get('status', 1) != 1:
-            continue
-        fp_products.append({
-            'id':          p['_id'],
-            'name':        p['name'],
-            'description': p.get('description', ''),
-            'price':       float(p.get('sell_price', 0)),
-            'active':      True,
-        })
-
-    return {
-        'categories': [{
-            'id':      'cat-default',
-            'name':    category_name,
-            'products': fp_products,
-        }],
-    }

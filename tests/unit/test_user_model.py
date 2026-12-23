@@ -74,11 +74,12 @@ class TestUserUpdateDelete:
         assert User.delete(uid) is True
         assert User.find_by_username('gina') is None
 
-    def test_delete_locked_user_refused(self):
-        User.ensure_guest_user()
-        guest = User.find_by_username('__guest__')
-        assert User.delete(str(guest['_id'])) is False
-        assert User.find_by_username('__guest__') is not None
+    def test_delete_locked_user_refused(self, db):
+        """系統鎖定帳號（例如舊部署留下的 __guest__）不可刪除"""
+        uid = User.create('sys', 'pw')
+        db['users'].update_one({'username': 'sys'}, {'$set': {'locked': True}})
+        assert User.delete(uid) is False
+        assert User.find_by_username('sys') is not None
 
     def test_update_role_by_template(self):
         User.create('h1', 'pw', role='viewer', template_id='t1')

@@ -1,4 +1,5 @@
 from datetime import datetime
+from src.timeutil import utcnow
 from bson import ObjectId
 from bson.errors import InvalidId
 from src.mongo import get_db
@@ -256,7 +257,7 @@ class PosOrder:
         回傳 {'success': bool, 'order': dict|None, 'error': str}
         重複的 client_request_id 會丟 pymongo DuplicateKeyError（由呼叫端處理）
         """
-        now = datetime.utcnow()
+        now = utcnow()
 
         # ── 計算金額 ────────────────────────────────────
         subtotal = sum(i['quantity'] * i['unit_price'] for i in items)
@@ -317,7 +318,7 @@ class PosOrder:
         r = cls._col().update_one(
             {'_id': ObjectId(sid), 'status': PosOrderStatus.PENDING},
             {'$set': {'status': PosOrderStatus.COMPLETED, 'provider_txn_id': provider_txn_id,
-                      'paid_at': datetime.utcnow()}})
+                      'paid_at': utcnow()}})
         return r.modified_count == 1
 
     @classmethod
@@ -325,7 +326,7 @@ class PosOrder:
         """pending → payment_failed／payment_error。
         移除 client_request_id：付款失敗後收銀員重新結帳會產生新的冪等鍵，舊鍵移到 failed_request_id 留存"""
         doc = cls._col().find_one({'_id': ObjectId(sid)}, {'client_request_id': 1}) or {}
-        upd = {'$set': {'status': status, 'payment_error': message, 'updated_at': datetime.utcnow()}}
+        upd = {'$set': {'status': status, 'payment_error': message, 'updated_at': utcnow()}}
         if doc.get('client_request_id'):
             upd['$set']['failed_request_id'] = doc['client_request_id']
             upd['$unset'] = {'client_request_id': ''}
@@ -355,7 +356,7 @@ class PosOrder:
                     'duplicate': True}
 
         db  = get_db()
-        now = datetime.utcnow()
+        now = utcnow()
 
         # ── 批次查詢品項對應（避免 N+1）──────────────────
         raw_items = delivery_order.get('items', [])
@@ -475,7 +476,7 @@ class PosOrder:
         if existing:
             return str(existing['_id'])
 
-        now   = datetime.utcnow()
+        now   = utcnow()
         total = float(cust_order.get('total', 0))
         sale_items = [{
             'menu_item_id': i.get('item_id') or None,
@@ -539,9 +540,9 @@ class PosOrder:
 
             try:
                 raw_ts = str(r.get('created_at') or '').rstrip('Z')
-                created_at = parse_iso(raw_ts) if raw_ts else datetime.utcnow()
+                created_at = parse_iso(raw_ts) if raw_ts else utcnow()
             except (ValueError, TypeError):
-                created_at = datetime.utcnow()
+                created_at = utcnow()
 
             status_raw = str(r.get('status') or PosOrderStatus.COMPLETED).strip()
             status = status_raw if status_raw in PosOrderStatus.IMPORTABLE else PosOrderStatus.COMPLETED
@@ -580,7 +581,7 @@ class PosOrder:
         if not order:
             return {'success': False, 'error': '銷售單不存在或已退款'}
 
-        now = datetime.utcnow()
+        now = utcnow()
         cls._col().update_one(
             {'_id': ObjectId(sid)},
             {'$set': {'status': PosOrderStatus.REFUNDED, 'refund_reason': reason,
@@ -596,7 +597,7 @@ class PosOrder:
         以 compare-and-set（completed → refunded）確保並發／重複推播只執行一次。
         回傳 {'voided': bool, 'sale_id': str | None}
         """
-        now = datetime.utcnow()
+        now = utcnow()
         order = cls._col().find_one_and_update(
             {'delivery_order_id': str(delivery_order_id), 'source': platform,
              'status': PosOrderStatus.COMPLETED},

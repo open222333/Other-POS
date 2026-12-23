@@ -4,7 +4,7 @@ from flask_jwt_extended import jwt_required
 from src.models.store import Store
 from src.models.store_role import StoreRole
 from src.models.menu import Menu
-from src.models.user import User
+from src.models.user import User, password_error
 from src.permissions import require_role, require_hq, store_allowed, can_assign_role, is_hq, get_store_filter
 
 app_store = Blueprint('store', __name__)
@@ -188,6 +188,8 @@ def create_store_user(store_id):
 
     if not username or not password:
         return jsonify({'success': False, 'message': 'username 或 password 不得為空'}), 400
+    if password_error(password):
+        return jsonify({'success': False, 'message': password_error(password)}), 400
 
     if User.find_by_username(username):
         return jsonify({'success': False, 'message': '使用者已存在'}), 409

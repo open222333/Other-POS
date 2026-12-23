@@ -1,4 +1,5 @@
 from datetime import datetime
+from src.timeutil import utcnow
 from bson import ObjectId
 from src.mongo import get_db
 from src.models._serialize import iso_utc
@@ -28,7 +29,7 @@ class UserTemplate:
                 'role':          'admin',
                 'pages_enabled': {},        # {} = 顯示全部頁面
                 'is_system':     True,
-                'created_at':    datetime.utcnow(),
+                'created_at':    utcnow(),
             })
             return str(result.inserted_id)
         return str(admin_tmpl['_id'])
@@ -56,7 +57,7 @@ class UserTemplate:
             'description':   description,
             'pages_enabled': pages_enabled or {},
             'is_system':     False,
-            'created_at':    datetime.utcnow(),
+            'created_at':    utcnow(),
         })
         return str(result.inserted_id)
 

@@ -27,6 +27,7 @@ import logging
 import secrets
 import hashlib
 from datetime import datetime, timedelta, timezone
+from src.timeutil import utcnow
 from flask import Blueprint, request, jsonify, Response, stream_with_context
 from src.permissions import isolation, store_scoped  # 店家隔離標記
 from flask_jwt_extended import (
@@ -85,7 +86,7 @@ def _validate_qr_token(token: str):
             expires_at_str = info.get('expires_at', '')
             if expires_at_str:
                 expires_at = datetime.fromisoformat(expires_at_str.replace('Z', ''))
-                if datetime.utcnow() > expires_at:
+                if utcnow() > expires_at:
                     raise ValueError('QR 碼已過期，請洽服務人員重新掃描')
             return table_no, info.get('label', table_no)
     raise ValueError('無效的 QR 碼')
@@ -100,7 +101,7 @@ def _maybe_auto_refresh_tokens():
     last_refresh = SystemSettings.get('qr_token_last_refresh', '')
     if last_refresh:
         last_dt = datetime.fromisoformat(last_refresh.replace('Z', ''))
-        if datetime.utcnow() < last_dt + timedelta(hours=ttl_hours):
+        if utcnow() < last_dt + timedelta(hours=ttl_hours):
             return  # 尚未到期
 
     table_tokens = SystemSettings.get('table_tokens', {})
@@ -118,13 +119,13 @@ def _maybe_auto_refresh_tokens():
     if SystemSettings.get('qr_token_last_refresh', '') != last_refresh:
         return   # 拿到鎖之前別的請求已經刷新過
 
-    expires_at = (datetime.utcnow() + timedelta(hours=ttl_hours)).isoformat()
+    expires_at = (utcnow() + timedelta(hours=ttl_hours)).isoformat()
     new_tokens = {
         tn: {**info, 'token': secrets.token_urlsafe(24), 'expires_at': expires_at}
         for tn, info in table_tokens.items()
     }
     SystemSettings.set('table_tokens', new_tokens)
-    SystemSettings.set('qr_token_last_refresh', datetime.utcnow().isoformat())
+    SystemSettings.set('qr_token_last_refresh', utcnow().isoformat())
 
 
 # ── 公開：取得點單菜單 ─────────────────────────────
@@ -286,12 +287,9 @@ def create_order():
     """
     # 嘗試取得 JWT identity（選用）
     customer_id = None
-    jwt_claims  = {}
     try:
         verify_jwt_in_request(optional=True)
         customer_id = get_jwt_identity()
-        if customer_id:
-            jwt_claims = get_jwt()
     except Exception as e:
         logger.debug('optional JWT 驗證失敗（忽略，以匿名處理）: %s', e)  # [OPT] 補記錄，不再無聲吞例外
         pass
@@ -311,9 +309,6 @@ def create_order():
         if not session:
             return jsonify({'success': False, 'message': '桌況已結束，請重新掃描 QR Code'}), 401
         table_no = session['table_no']
-    # 舊版 guest JWT 相容
-    elif customer_id == '__guest__':
-        table_no = jwt_claims.get('table_no', '') or table_no
     elif qr_token:
         # 舊模式相容：body 帶 qr_token
         try:
@@ -327,8 +322,8 @@ def create_order():
         if not customer_id:
             return jsonify({'success': False, 'message': '請使用 QR Code 掃描進入'}), 401
 
-    # 一般已登入帳號（非 guest）
-    if customer_id and customer_id != '__guest__':
+    # 一般已登入帳號
+    if customer_id:
         table_no = table_no or customer_id
 
     if not table_no:
@@ -721,13 +716,13 @@ def refresh_qr_tokens():
 
     ttl_hours    = _get_ttl_hours()
     table_tokens = SystemSettings.get('table_tokens', {})
-    expires_at   = (datetime.utcnow() + timedelta(hours=ttl_hours)).isoformat() if ttl_hours else ''
+    expires_at   = (utcnow() + timedelta(hours=ttl_hours)).isoformat() if ttl_hours else ''
 
     new_tokens = {
         tn: {**info, 'token': secrets.token_urlsafe(24), 'expires_at': expires_at}
         for tn, info in table_tokens.items()
     }
-    now = datetime.utcnow().isoformat()
+    now = utcnow().isoformat()
     SystemSettings.set('table_tokens', new_tokens)
     SystemSettings.set('qr_token_last_refresh', now)
 
@@ -761,7 +756,7 @@ def update_qr_tables():
 
     current   = SystemSettings.get('table_tokens', {})
     ttl_hours = _get_ttl_hours()
-    expires_at = (datetime.utcnow() + timedelta(hours=ttl_hours)).isoformat() if ttl_hours else ''
+    expires_at = (utcnow() + timedelta(hours=ttl_hours)).isoformat() if ttl_hours else ''
 
     # 計算已有的最大序號（用於自動生成 code）
     existing_codes = {info.get('code', '') for info in current.values() if info.get('code')}

@@ -6,6 +6,7 @@ Collections:
   delivery_settings — 各平台啟用狀態及 webhook 設定（全域一筆 + 每店家每平台一筆）
 """
 from datetime import datetime
+from src.timeutil import utcnow
 from bson import ObjectId
 from src.mongo import get_db
 from src.models._serialize import to_json
@@ -86,7 +87,7 @@ class DeliveryOrder:
     @classmethod
     def create_from_normalized(cls, normalized: dict) -> str:
         """接收 adapter.normalize_order() 的輸出，儲存到 DB"""
-        now = datetime.utcnow()
+        now = utcnow()
         placed_str = normalized.get('placed_at', '')
         try:
             placed_at = datetime.fromisoformat(placed_str.replace('Z', '+00:00').replace('+00:00', ''))
@@ -148,7 +149,7 @@ class DeliveryOrder:
         from_status = current.get('status')
         effective_from = (from_status if from_status in DeliveryOrderStatus.ALL
                           else DeliveryOrderStatus.NEW)
-        now = datetime.utcnow()
+        now = utcnow()
 
         if platform_status:
             col.update_one({'_id': ObjectId(oid)},
@@ -211,7 +212,7 @@ class DeliveryMapping:
                menu_id: str = None, menu_item_id: str = None,
                menu_item_name: str = '') -> str:
         """平台品項 → 菜單品項（[POS] WMS 版另可對應到產品，已移除）"""
-        now = datetime.utcnow()
+        now = utcnow()
         if not menu_item_id:
             raise ValueError('menu_item_id 不得為空')
         # 菜單品項 _id 為 UUID 字串（embedded doc），不可轉 ObjectId
@@ -323,7 +324,7 @@ class DeliverySettings:
     @classmethod
     def upsert(cls, platform: str, store_ref: str = None, **kwargs) -> dict:
         from bson import ObjectId as ObjId
-        now = datetime.utcnow()
+        now = utcnow()
         store_ref_oid = ObjId(store_ref) if store_ref else None
         update_fields = {'updated_at': now}
         for k in ('enabled', 'auto_confirm', 'webhook_url', 'store_id',
@@ -368,7 +369,7 @@ class DeliveryMappingTemplate:
 
     @classmethod
     def create(cls, name: str, platform: str, items: list) -> str:
-        now = datetime.utcnow()
+        now = utcnow()
         doc = {
             'name':       name,
             'platform':   platform,
@@ -380,7 +381,7 @@ class DeliveryMappingTemplate:
 
     @classmethod
     def update(cls, oid: str, **kwargs) -> bool:
-        fields = {'updated_at': datetime.utcnow()}
+        fields = {'updated_at': utcnow()}
         for k in ('name', 'platform', 'items'):
             if k in kwargs:
                 fields[k] = kwargs[k]

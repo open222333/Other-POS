@@ -1,4 +1,5 @@
 from datetime import datetime
+from src.timeutil import utcnow
 from bson import ObjectId
 from src.mongo import get_db
 from src.models._serialize import to_json
@@ -42,7 +43,7 @@ class Store:
             'name':       name,
             'code':       code.strip() or cls._next_code(),
             'status':     'active',
-            'created_at': datetime.utcnow(),
+            'created_at': utcnow(),
         }
         if store_role_id:
             doc['store_role_id'] = ObjectId(store_role_id)

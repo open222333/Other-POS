@@ -3,6 +3,7 @@
 Collection: invoices
 """
 from datetime import datetime
+from src.timeutil import utcnow
 from bson import ObjectId
 from src.mongo import get_db
 from src.models._serialize import to_json
@@ -68,7 +69,7 @@ class Invoice:
             'voided_by':      '',
             'void_reason':    '',
             'created_by':     created_by,
-            'created_at':     datetime.utcnow(),
+            'created_at':     utcnow(),
             'issued_at':      None,
             'voided_at':      None,
         }
@@ -86,7 +87,7 @@ class Invoice:
                 'random_no':      random_no,
                 'invoice_date':   invoice_date,
                 'ecpay_response': ecpay_response,
-                'issued_at':      datetime.utcnow(),
+                'issued_at':      utcnow(),
                 'error_msg':      '',
             }},
         )
@@ -107,7 +108,7 @@ class Invoice:
                 'status':     InvoiceStatus.VOIDED,
                 'void_reason': reason,
                 'voided_by':  operator,
-                'voided_at':  datetime.utcnow(),
+                'voided_at':  utcnow(),
             }, '$unset': {'active_order_id': ''}},
         )
 

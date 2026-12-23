@@ -7,6 +7,8 @@ from datetime import datetime, timedelta
 from typing import Optional
 import requests
 
+from app.delivery.adapters.base import WebhookVerifierMixin
+
 logger = logging.getLogger(__name__)
 
 TOKEN_URL    = 'https://auth.uber.com/oauth/v2/token'
@@ -28,7 +30,10 @@ STATUS_MAP = {
 }
 
 
-class UberEatsClient:
+class UberEatsClient(WebhookVerifierMixin):
+    PLATFORM_LABEL = 'UberEats'
+    CONFIG_SECTION = 'UBEREATS'
+
     """UberEats API 客戶端 — 自動管理 access_token 生命週期"""
 
     def __init__(self, client_id: str, client_secret: str, store_id: str,
@@ -134,22 +139,6 @@ class UberEatsClient:
         r = requests.post(url, headers=self._headers(),
                           json={'is_suspended': not available}, timeout=10)
         return r.status_code == 200
-
-    # ─────────────────────────────────────────────
-    #  Webhook 驗簽
-    # ─────────────────────────────────────────────
-    def verify_webhook(self, payload_bytes: bytes, signature: str) -> bool:
-        """
-        驗證 UberEats webhook X-Uber-Signature header。
-        signature = HMAC-SHA256(secret, payload)
-        """
-        if not self.webhook_secret:
-            logger.error('UberEats webhook_secret 未設定，所有 webhook 請求將被拒絕（請在設定檔加入 [UBEREATS] WEBHOOK_SECRET）')
-            return False
-        expected = hmac.new(
-            self.webhook_secret.encode(), payload_bytes, hashlib.sha256
-        ).hexdigest()
-        return hmac.compare_digest(expected, signature)
 
     # ─────────────────────────────────────────────
     #  正規化：UberEats 訂單 → 標準格式
@@ -259,51 +248,8 @@ def parse_option_groups(menu: dict) -> list:
         groups.append({
             'external_id': mg.get('id', ''),
             'name':        (mg.get('title') or '').strip(),
-            'type':        'single',   # 預設單選；如需多選可在 WMS 手動改
+            'type':        'single',   # 預設單選；如需多選可在菜單管理手動改
             'required':    False,      # 預設選填
             'choices':     choices,
         })
     return groups
-
-
-def build_menu_from_products(products: list, category_name: str = '商品') -> dict:
-    """
-    將系統 products 列表轉成 UberEats Menu API v2 格式。
-    price 單位：分（新台幣 × 100）
-    """
-    items = []
-    for p in products:
-        if p.get('status', 1) != 1:
-            continue
-        items.append({
-            'id':    p['_id'],
-            'title': p['name'],
-            'description': p.get('description', ''),
-            'price_info': {
-                'price': int(float(p.get('sell_price', 0)) * 100),
-                'core_price': int(float(p.get('sell_price', 0)) * 100),
-            },
-            'quantity_info': {'overrides': []},
-            'suspension_info': {'suspension': {'suspend': False}},
-        })
-
-    return {
-        'menus': [{
-            'id':         'main-menu',
-            'title':      '主選單',
-            'service_availability': [
-                {'day_of_week': d, 'time_periods': [{'start_time': '00:00', 'end_time': '23:59'}]}
-                for d in ['monday','tuesday','wednesday','thursday','friday','saturday','sunday']
-            ],
-            'category_ids_sorted_with_type': [
-                {'id': 'cat-default', 'type': 'DEFAULT_MENU_CATEGORY'}
-            ],
-        }],
-        'categories': [{
-            'id':       'cat-default',
-            'title':    category_name,
-            'entities': [{'id': i['id'], 'type': 'ITEM'} for i in items],
-        }],
-        'items': items,
-        'modifier_groups': [],
-    }

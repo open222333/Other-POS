@@ -3,6 +3,7 @@
 """
 import json
 from datetime import datetime
+from src.timeutil import utcnow
 from urllib.parse import quote
 from flask import Blueprint, request, jsonify, Response
 from src.permissions import store_scoped  # 店家隔離標記
@@ -220,10 +221,10 @@ def export_all_menus():
 
     payload = {
         'version':     '1.0',
-        'exported_at': datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'exported_at': utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
         'menus':       menus_payload,
     }
-    filename = f"menus_all_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.json"
+    filename = f"menus_all_{utcnow().strftime('%Y%m%d_%H%M%S')}.json"
     Log.create(get_jwt_identity(), '匯出全部菜單', f"共 {len(menus_payload)} 份菜單")
 
     encoded_filename = quote(filename, safe='')
@@ -711,7 +712,7 @@ def export_menu(mid):
 
     payload = {
         'version':       '1.0',
-        'exported_at':   datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'exported_at':   utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
         'menu_name':     menu['name'],
         'categories':    categories,
         'option_groups': option_groups,
@@ -719,7 +720,7 @@ def export_menu(mid):
     }
 
     safe_name = menu['name'].replace('/', '-').replace(' ', '_')
-    filename  = f"menu_{safe_name}_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.json"
+    filename  = f"menu_{safe_name}_{utcnow().strftime('%Y%m%d_%H%M%S')}.json"
     Log.create(get_jwt_identity(), '匯出菜單',
                f"menu={mid} 分類{len(categories)}筆 品項{len(items)}筆")
 

@@ -73,3 +73,26 @@ def test_success_resets_failure_count(client, make_user):
     for _ in range(LOCK_THRESHOLD - 1):
         _login(client, u['username'], 'wrong')
     assert _login(client, u['username'], u['password']).status_code == 200
+
+
+def test_backend_password_min_length(client, admin_headers, db):
+    from src.models.user_template import UserTemplate
+    tid = UserTemplate.create(name='收銀', role='cashier') if hasattr(UserTemplate, 'create') else None
+    r = client.post('/user/', headers=admin_headers, json={'username': 'short', 'password': '123', 'template_id': tid})
+    assert r.status_code == 400 and '6' in r.get_json()['message']
+    u = db['users'].insert_one({'username': 'x1', 'password': 'h', 'role': 'cashier', 'store_ids': []}).inserted_id
+    assert client.put(f'/user/{u}', headers=admin_headers, json={'password': '12'}).status_code == 400
+    assert client.put('/user/not-an-id', headers=admin_headers, json={'password': '123456'}).status_code == 400
+
+
+def test_webhook_verifier_shared():
+    import hashlib, hmac
+    from app.delivery.adapters.ubereats import UberEatsClient
+    from app.delivery.adapters.foodpanda import FoodpandaClient
+    for cls in (UberEatsClient, FoodpandaClient):
+        c = cls.__new__(cls)
+        c.webhook_secret = 's3'
+        sig = hmac.new(b's3', b'{}', hashlib.sha256).hexdigest()
+        assert c.verify_webhook(b'{}', sig) and not c.verify_webhook(b'{}', 'bad')
+        c.webhook_secret = ''
+        assert not c.verify_webhook(b'{}', sig)

@@ -1,4 +1,5 @@
 from datetime import datetime
+from src.timeutil import utcnow
 from bson import ObjectId
 from src.mongo import get_db
 from src.models._serialize import to_json
@@ -29,7 +30,7 @@ class StoreRole:
             'name':        name.strip(),
             'description': description.strip(),
             'is_system':   is_system,
-            'created_at':  datetime.utcnow(),
+            'created_at':  utcnow(),
         }
         return str(cls._col().insert_one(doc).inserted_id)
 

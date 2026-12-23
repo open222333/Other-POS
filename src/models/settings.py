@@ -4,6 +4,7 @@ Collection: system_settings
 文件結構: { _id, key, value, updated_at }
 """
 from datetime import datetime
+from src.timeutil import utcnow
 from src.mongo import get_db
 
 
@@ -31,14 +32,14 @@ class SystemSettings:
         """設定（upsert）單一鍵值"""
         cls._col().update_one(
             {'key': key},
-            {'$set': {'value': value, 'updated_at': datetime.utcnow()}},
+            {'$set': {'value': value, 'updated_at': utcnow()}},
             upsert=True,
         )
 
     @classmethod
     def set_many(cls, data: dict) -> None:
         """批次設定，data 為 {key: value}"""
-        now = datetime.utcnow()
+        now = utcnow()
         for key, value in data.items():
             cls._col().update_one(
                 {'key': key},

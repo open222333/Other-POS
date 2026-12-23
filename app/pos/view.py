@@ -20,6 +20,7 @@ import json
 import logging
 # [OPT] 報表 groupby 改由 MongoDB aggregation 處理，defaultdict 已不需要
 from datetime import datetime, timedelta
+from src.timeutil import utcnow
 
 from bson import ObjectId
 from flask import Blueprint, request, jsonify, Response, stream_with_context
@@ -505,7 +506,7 @@ def export_sales():
             ])
             yield buf.getvalue(); buf.seek(0); buf.truncate()
 
-    ts       = datetime.utcnow().strftime('%Y%m%d_%H%M%S')
+    ts       = utcnow().strftime('%Y%m%d_%H%M%S')
     filename = f'pos_sales_{ts}.csv'
     return Response(
         stream_with_context(generate()),

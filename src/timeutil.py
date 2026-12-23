@@ -8,6 +8,11 @@ TZ = ZoneInfo('Asia/Taipei')
 TZ_NAME = 'Asia/Taipei'
 
 
+def utcnow() -> datetime:
+    """現在的 UTC 時間（不帶時區，與資料庫格式一致）。取代 Python 3.12 起已棄用的 datetime.utcnow()"""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 def local_now() -> datetime:
     """台灣當地現在時間（帶時區）"""
     return datetime.now(TZ)

@@ -1,5 +1,6 @@
 import re
 from datetime import datetime, timedelta
+from src.timeutil import utcnow
 from src.mongo import get_db
 from src.models._serialize import to_json, parse_iso
 
@@ -21,7 +22,7 @@ class Log:
             'action':     action,
             'detail':     detail,
             'success':    success,
-            'created_at': datetime.utcnow(),
+            'created_at': utcnow(),
         }, session=session)
         return str(result.inserted_id)
 
@@ -107,7 +108,7 @@ class Log:
     @classmethod
     def count_older_than(cls, days: int, usernames: list = None) -> int:
         """傳回超過 days 天的紀錄數（預覽用）。"""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = utcnow() - timedelta(days=days)
         q = {'created_at': {'$lt': cutoff}}
         if usernames is not None:
             q['username'] = {'$in': list(usernames)}
@@ -118,7 +119,7 @@ class Log:
         """刪除超過 days 天的紀錄，傳回刪除筆數。"""
         if days <= 0:
             return 0
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = utcnow() - timedelta(days=days)
         result = cls._col().delete_many({'created_at': {'$lt': cutoff}})
         return result.deleted_count
 
@@ -143,7 +144,7 @@ class Log:
             try:
                 created_at = parse_iso(r.get('created_at', ''))   # 匯出檔的時間帶 'Z'
             except (ValueError, TypeError):
-                created_at = datetime.utcnow()
+                created_at = utcnow()
             docs.append({
                 'username':   username,
                 'action':     action,

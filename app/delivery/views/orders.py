@@ -6,6 +6,7 @@
 - POST /delivery/sync/<platform>（主動拉取訂單）
 """
 from datetime import datetime
+from src.timeutil import utcnow
 
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -241,7 +242,7 @@ def sync_orders(platform):
         errors.append(str(e))
         logger.exception('sync_orders error [%s]: %s', platform, e)
 
-    DeliverySettings.upsert(platform, last_sync=datetime.utcnow().isoformat())
+    DeliverySettings.upsert(platform, last_sync=utcnow().isoformat())
     Log.create(get_jwt_identity(), '外送訂單同步',
                f'platform={platform} new={new_count} errors={len(errors)}')
     return jsonify({

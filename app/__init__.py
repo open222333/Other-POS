@@ -53,9 +53,8 @@ template = {
         },
         "version": "1.0.0"
     },
-    "host": "127.0.0.1:5000",
+    # 不寫死 host：Swagger 試打時用目前開啟的網址（原本固定 127.0.0.1:5000，開發機以外會打錯主機）
     "basePath": "/",
-    "schemes": ["http"],
     "operationId": "getmyData",
     "securityDefinitions": {
         "Bearer": {
@@ -305,8 +304,6 @@ def _seed_defaults():
 
 def create_app(config_object=None):
     init_observability(app)  # [OPT-N2] request-id / 結構化日誌 / 慢請求 / Sentry(選配)
-    from src.models.user import User
-    User.ensure_guest_user()
     _ensure_indexes()
     _seed_defaults()
 

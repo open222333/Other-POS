@@ -10,6 +10,7 @@
   現金退款：班內退款的現金銷售（退給顧客的金額，mixed 以收現淨額為上限）
 """
 from datetime import datetime
+from src.timeutil import utcnow
 
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
@@ -42,7 +43,7 @@ class Shift:
         if not doc:
             return None
         d = _fmt(doc)
-        d.update(cls.cash_summary(store_id, doc['opened_at'], datetime.utcnow(), doc.get('opening_cash', 0)))
+        d.update(cls.cash_summary(store_id, doc['opened_at'], utcnow(), doc.get('opening_cash', 0)))
         return d
 
     @classmethod
@@ -52,7 +53,7 @@ class Shift:
             'store_id':     ObjectId(store_id),
             'status':       OPEN,
             'opened_by':    operator,
-            'opened_at':    datetime.utcnow(),
+            'opened_at':    utcnow(),
             'opening_cash': round(float(opening_cash), 2),
             'open_note':    note,
         }
@@ -69,7 +70,7 @@ class Shift:
         cur = cls._col().find_one({'store_id': ObjectId(store_id), 'status': OPEN})
         if not cur:
             return {'success': False, 'error': '目前沒有營業中的班'}
-        now = datetime.utcnow()
+        now = utcnow()
         summ = cls.cash_summary(store_id, cur['opened_at'], now, cur.get('opening_cash', 0))
         counted = round(float(counted_cash), 2)
         upd = {

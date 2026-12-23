@@ -6,6 +6,7 @@
 import json
 import secrets
 from datetime import datetime, timedelta
+from src.timeutil import utcnow
 from src.redis_client import get_redis
 
 DEFAULT_TTL_HOURS = 6
@@ -35,7 +36,7 @@ class TableSession:
             return json.loads(raw)['token']
 
         token = secrets.token_urlsafe(32)
-        now = datetime.utcnow()
+        now = utcnow()
         data = {
             'token':       token,
             'table_no':    table_no,

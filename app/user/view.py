@@ -3,7 +3,8 @@ from src.permissions import store_scoped  # 店家隔離標記
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from bson import ObjectId
 from bson.errors import InvalidId
-from src.models.user import User, ROLES
+from src.models.user import User, ROLES, password_error
+from src.models._serialize import parse_oid
 from src.models.user_template import UserTemplate
 from src.permissions import (require_role, require_hq, can_assign_role, can_manage_store_ids,
                              is_hq)
@@ -48,6 +49,8 @@ def create_user():
 
     if not username or not password:
         return jsonify({'success': False, 'message': 'username 或 password 不得為空'}), 400
+    if password_error(password):
+        return jsonify({'success': False, 'message': password_error(password)}), 400
 
     if not template_id:
         return jsonify({'success': False, 'message': '請指定使用者模板（template_id）'}), 400
@@ -67,9 +70,7 @@ def create_user():
         return jsonify({'success': False, 'message': '使用者已存在'}), 409
 
     for sid in store_ids:
-        try:
-            ObjectId(sid)
-        except (InvalidId, Exception):
+        if parse_oid(sid) is None:
             return jsonify({'success': False, 'message': f'store_id 格式無效: {sid}'}), 400
 
     user_id = User.create(username, password, role=role, template_id=template_id, store_ids=store_ids)
@@ -86,9 +87,8 @@ def update_user(user_id):
         return jsonify({'success': False, 'message': '缺少請求參數'}), 400
 
     # 系統鎖定帳號不可修改
-    try:
-        oid = ObjectId(user_id)
-    except (InvalidId, Exception):
+    oid = parse_oid(user_id)
+    if oid is None:
         return jsonify({'success': False, 'message': '無效的使用者 ID 格式'}), 400
     target = User._col().find_one({'_id': oid}, {'username': 1, 'locked': 1})
     if target and target.get('locked'):
@@ -97,6 +97,8 @@ def update_user(user_id):
         return jsonify({'success': False, 'message': '使用者不存在'}), 404
 
     password = data.get('password') or None
+    if password and password_error(password):
+        return jsonify({'success': False, 'message': password_error(password)}), 400
     role     = None  # 角色由模板決定，不接受直接設定
 
     # template_id: 有傳入（含空字串）才處理，不傳入則跳過
@@ -143,9 +145,8 @@ def delete_user(user_id):
         return jsonify({'success': False, 'message': '無法刪除自己的帳號'}), 400
 
     # 系統鎖定帳號不可刪除
-    try:
-        oid = ObjectId(user_id)
-    except (InvalidId, Exception):
+    oid = parse_oid(user_id)
+    if oid is None:
         return jsonify({'success': False, 'message': '無效的使用者 ID 格式'}), 400
     target = User._col().find_one({'_id': oid}, {'username': 1, 'locked': 1})
     if target and target.get('locked'):

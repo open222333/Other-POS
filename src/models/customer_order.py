@@ -4,6 +4,7 @@ Collection: customer_orders
 狀態: pending → processing → completed | cancelled
 """
 from datetime import datetime, timedelta
+from src.timeutil import utcnow
 from bson import ObjectId
 from src.mongo import get_db
 from src.models._serialize import to_json, iso_utc
@@ -39,7 +40,7 @@ class CustomerOrder:
         建立訂單，回傳訂單 _id
         items: [{item_id, item_name, qty, price, customizations, note}]
         """
-        now = datetime.utcnow()
+        now = utcnow()
         today_str = local_today_str()   # 營業日以台灣日期計（UTC 會讓 08:00 前的單算到前一天）
         counter = get_db()['counters'].find_one_and_update(
             {'_id': f'cust_order_{today_str}'},
@@ -108,7 +109,7 @@ class CustomerOrder:
         if status not in ORDER_STATUS:
             return False
         try:
-            now = datetime.utcnow()
+            now = utcnow()
             result = cls._col().update_one(
                 {'_id': ObjectId(oid)},
                 {

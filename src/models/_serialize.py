@@ -8,6 +8,17 @@ Model 輸出 JSON 的共用序列化。
 from datetime import datetime, timezone
 
 from bson import ObjectId
+from bson.errors import InvalidId
+
+
+def parse_oid(value):
+    """字串 → ObjectId；格式不對回 None（只攔格式錯誤，不吞其他例外）"""
+    if isinstance(value, ObjectId):
+        return value
+    try:
+        return ObjectId(str(value))
+    except (InvalidId, TypeError):
+        return None
 
 
 def iso_utc(v):

@@ -8,9 +8,10 @@ Collection: menus
 品項的 category 欄位儲存分類名稱字串，與 categories[].name 對應。
 """
 from datetime import datetime
+from src.timeutil import utcnow
 from bson import ObjectId
 from src.mongo import get_db
-from src.models._serialize import to_json
+from src.models._serialize import to_json, parse_oid
 import re
 import uuid
 
@@ -116,20 +117,20 @@ class Menu:
 
     @classmethod
     def find_by_id(cls, mid: str, store_filter: dict = None) -> dict:
-        try:
-            q = {'_id': ObjectId(mid)}
-            if store_filter:
-                q.update(store_filter)
-            return _fmt_menu(cls._col().find_one(q))
-        except Exception:
+        oid = parse_oid(mid)
+        if oid is None:   # 只有 ID 格式錯誤回 None；資料庫錯誤照常往外拋
             return None
+        q = {'_id': oid}
+        if store_filter:
+            q.update(store_filter)
+        return _fmt_menu(cls._col().find_one(q))
 
     # ── 菜單 CRUD ─────────────────────────────────
     @classmethod
     def create(cls, name: str, description: str = '',
                sort_order: int = 0, store_id: str = None) -> str:
         from bson import ObjectId as _ObjId
-        now = datetime.utcnow()
+        now = utcnow()
         doc = {
             'name':          name,
             'description':   description,
@@ -147,7 +148,7 @@ class Menu:
 
     @classmethod
     def update(cls, mid: str, **kwargs) -> bool:
-        fields = {'updated_at': datetime.utcnow()}
+        fields = {'updated_at': utcnow()}
         for k in ('name', 'description', 'sort_order'):
             if k in kwargs:
                 fields[k] = kwargs[k]
@@ -185,13 +186,13 @@ class Menu:
         cls._col().update_one(
             {'_id': ObjectId(mid)},
             {'$push': {'items': item},
-             '$set':  {'updated_at': datetime.utcnow()}},
+             '$set':  {'updated_at': utcnow()}},
         )
         return item
 
     @classmethod
     def update_item(cls, mid: str, item_id: str, data: dict) -> bool:
-        set_fields = {'updated_at': datetime.utcnow()}
+        set_fields = {'updated_at': utcnow()}
         for k in ('name', 'description', 'category'):
             if k in data:
                 set_fields[f'items.$[el].{k}'] = data[k]
@@ -222,7 +223,7 @@ class Menu:
         r = cls._col().update_one(
             {'_id': ObjectId(mid)},
             {'$pull': {'items': {'_id': item_id}},
-             '$set':  {'updated_at': datetime.utcnow()}},
+             '$set':  {'updated_at': utcnow()}},
         )
         return r.matched_count > 0
 
@@ -267,13 +268,13 @@ class Menu:
         cls._col().update_one(
             {'_id': ObjectId(mid)},
             {'$push': {'categories': cat},
-             '$set':  {'updated_at': datetime.utcnow()}},
+             '$set':  {'updated_at': utcnow()}},
         )
         return cat
 
     @classmethod
     def update_category(cls, mid: str, cat_id: str, data: dict) -> bool:
-        set_fields = {'updated_at': datetime.utcnow()}
+        set_fields = {'updated_at': utcnow()}
         old_name = None
         if 'name' in data:
             doc = cls._col().find_one(
@@ -306,7 +307,7 @@ class Menu:
         r = cls._col().update_one(
             {'_id': ObjectId(mid)},
             {'$pull': {'categories': {'_id': cat_id}},
-             '$set':  {'updated_at': datetime.utcnow()}},
+             '$set':  {'updated_at': utcnow()}},
         )
         return r.matched_count > 0
 
@@ -349,13 +350,13 @@ class Menu:
         cls._col().update_one(
             {'_id': ObjectId(mid)},
             {'$push': {'option_groups': og},
-             '$set':  {'updated_at': datetime.utcnow()}},
+             '$set':  {'updated_at': utcnow()}},
         )
         return og
 
     @classmethod
     def update_option_group(cls, mid: str, gid: str, data: dict) -> bool:
-        set_fields = {'updated_at': datetime.utcnow()}
+        set_fields = {'updated_at': utcnow()}
         if 'name' in data:
             set_fields['option_groups.$[g].name'] = (data['name'] or '').strip()
         if 'type' in data:
@@ -401,7 +402,7 @@ class Menu:
             return False
         cls._col().update_one(
             {'_id': ObjectId(mid)},
-            {'$set': {'option_groups': [by_id[i] for i in ids], 'updated_at': datetime.utcnow()}},
+            {'$set': {'option_groups': [by_id[i] for i in ids], 'updated_at': utcnow()}},
         )
         return True
 
@@ -412,7 +413,7 @@ class Menu:
             {'_id': ObjectId(mid)},
             {
                 '$pull': {'option_groups': {'_id': gid}},
-                '$set':  {'updated_at': datetime.utcnow()},
+                '$set':  {'updated_at': utcnow()},
             },
         )
         # 清除品項中的參照

@@ -1,5 +1,5 @@
 # ============================================================
-# 主機 logrotate 設定 — WMS nginx 容器日誌（./logs/nginx/*.log）
+# 主機 logrotate 設定 — POS nginx 容器日誌（./logs/nginx/*.log）
 #
 # 背景：nginx 容器的 access_log / error_log 透過 bind mount
 # （docker-compose.nginx.yml：./logs/nginx:/var/log/nginx）直接寫到
@@ -11,12 +11,12 @@
 # fd 對已 truncate 的檔案繼續寫入即可，避免額外操作容器的複雜度。
 #
 # ── 使用方式 ─────────────────────────────────────────────────
-#   1. 搜尋取代：/opt/wms → 專案根目錄（與 conf/nginx/host/*.conf 一致）
-#   2. sudo cp conf/logrotate/wms-nginx /etc/logrotate.d/wms-nginx
-#   3. sudo logrotate -d /etc/logrotate.d/wms-nginx   # 先跑一次 dry-run 確認語法
+#   1. 搜尋取代：/opt/pos → 專案根目錄（與 conf/nginx/host/*.conf 一致）
+#   2. sudo cp conf/logrotate/pos-nginx /etc/logrotate.d/pos-nginx
+#   3. sudo logrotate -d /etc/logrotate.d/pos-nginx   # 先跑一次 dry-run 確認語法
 # ============================================================
 
-/opt/wms/logs/nginx/*.log {
+/opt/pos/logs/nginx/*.log {
     daily
     rotate 14
     compress
