@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { navItemForPath, navItemVisible, firstVisiblePage } from '@/config/nav'
 
 const APP = 'POS'
 
@@ -74,6 +75,14 @@ router.beforeEach(async to => {
 
   // [P15] 收銀員帳號不進後台，導回 POS
   if (auth.role === 'cashier' && to.path.startsWith('/admin')) return '/pos'
+
+  // 使用者模板關閉的頁面：直接輸入網址也進不去，導回第一個可用的頁面
+  // （原本只隱藏側欄，輸入網址仍可進入，畫面會出現一堆 403）
+  const item = navItemForPath(to.path)
+  if (item && !navItemVisible(item, auth)) {
+    const fallback = firstVisiblePage(auth)
+    return fallback && fallback !== to.path ? fallback : '/pos'
+  }
 
   return true
 })

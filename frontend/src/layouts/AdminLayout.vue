@@ -91,7 +91,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { RouterLink, RouterView, useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
-import { NAV_CONFIG } from '@/config/nav'
+import { NAV_CONFIG, navItemVisible } from '@/config/nav'
 import AppToast from '@/components/AppToast.vue'
 
 const auth   = useAuthStore()
@@ -113,9 +113,7 @@ watch(sidebarCollapsed, (c) => {
 })
 
 function isVisible(item: any) {
-  if (item.adminOnly)  return auth.isAdmin
-  if (item.alwaysShow) return true
-  return auth.pageVisible(item.key)
+  return navItemVisible(item, auth)
 }
 
 function buildGroups(items: any[]) {

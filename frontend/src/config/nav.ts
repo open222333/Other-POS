@@ -97,3 +97,25 @@ export const CONFIGURABLE_PAGES = NAV_CONFIG.flatMap(section =>
       system: item.system,
     }))
 )
+
+/** 側欄項目是否可見（AdminLayout 側欄與路由守衛共用同一套規則） */
+export function navItemVisible(
+  item: NavItem,
+  auth: { isAdmin: boolean; pageVisible: (key: string) => boolean },
+): boolean {
+  if (item.adminOnly)  return auth.isAdmin
+  if (item.alwaysShow) return true
+  return auth.pageVisible(item.key)
+}
+
+/** 依路徑找對應的後台頁面設定（只比對內部路由 to） */
+export function navItemForPath(path: string): NavItem | undefined {
+  return NAV_CONFIG.flatMap(s => s.items)
+    .find(i => i.to && (path === i.to || path.startsWith(i.to + '/')))
+}
+
+/** 使用者第一個可進入的後台頁面；全部關閉時回 null */
+export function firstVisiblePage(auth: Parameters<typeof navItemVisible>[1]): string | null {
+  const item = NAV_CONFIG.flatMap(s => s.items).find(i => i.to && navItemVisible(i, auth))
+  return item?.to ?? null
+}

@@ -1627,7 +1627,7 @@ Other-POS/
 │   │   └── adapters/
 │   │       ├── ubereats.py             # UberEats Marketplace API client（含選項群組解析）
 │   │       └── foodpanda.py            # foodpanda Vendor API client（含選項群組解析）
-│   └── templates/docs/                 # /docs/ 使用手冊（沿用 WMS 版，含已移除的庫存章節，待改寫）
+│   └── templates/docs/                 # /docs/ 使用手冊（POS 版）
 │
 ├── frontend/                           # Vue 3 + Vite SPA（後台、/pos、/order、/kitchen、/customer 都在這）
 │
